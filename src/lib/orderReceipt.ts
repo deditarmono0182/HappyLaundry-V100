@@ -3,6 +3,7 @@ import {normalizeWhatsApp} from './whatsapp'
 import {fetchOrderRelated} from './orderSearch'
 import {businessDateTimeLabel} from './businessTime'
 import {statusLabels} from './order'
+import {splitNotes} from './itemTally'
 import type {OrderRow} from '../types/order'
 
 export type ReceiptItem={service_name:string;quantity:number;unit:string;price:number|null;subtotal:number|null}
@@ -21,8 +22,9 @@ export function receiptItemsHtml(items:ReceiptItem[],showPrice=true){
 export function paymentSummaryText(row:{subtotal:number;discount:number;total:number;paid_amount:number}){
   return `Ringkasan pembayaran:\nSubtotal: ${money(row.subtotal)}\nDiskon: ${money(row.discount)}\nTotal: ${money(row.total)}\nSudah dibayar: ${money(row.paid_amount)}\nSisa tagihan: ${formatRupiah(Math.max(0,Number(row.total)-Number(row.paid_amount)))}`
 }
-export function composeReceiptWhatsApp(template:string,values:Record<string,string>,items:ReceiptItem[],charges:ReceiptCharge[],row:{subtotal:number;discount:number;total:number;paid_amount:number}){
-  const details=receiptItemsText(items,charges),summary=paymentSummaryText(row)
+export function composeReceiptWhatsApp(template:string,values:Record<string,string>,items:ReceiptItem[],charges:ReceiptCharge[],row:{subtotal:number;discount:number;total:number;paid_amount:number},notes?:string|null){
+  const tallyLine=splitNotes(notes).tally
+  const details=receiptItemsText(items,charges)+(tallyLine?`\n\nRincian barang: ${tallyLine}`:''),summary=paymentSummaryText(row)
   const all:Record<string,string>={nama:values.pelanggan||'',...values,rincian:details,ringkasan:summary,subtotal:money(row.subtotal),diskon:money(row.discount),dibayar:money(row.paid_amount),sisa:formatRupiah(Math.max(0,Number(row.total)-Number(row.paid_amount)))}
   // Support both existing {{pelanggan}} and legacy {nama} templates.
   const base=template.replace(/\{\{(\w+)\}\}|\{(\w+)\}/g,(match,double,single)=>all[double||single]??match)
@@ -48,7 +50,7 @@ export async function openOrderReceiptWhatsApp(row:OrderRow,template:string,busi
     const message=composeReceiptWhatsApp(template,{
       pelanggan:row.customer_name,nama:row.customer_name,order:row.order_no,total:formatRupiah(Number(row.total)),
       estimasi:row.due_at?businessDateTimeLabel(row.due_at):'-',usaha:business,status:statusLabels[row.status]
-    },items,charges,row)
+    },items,charges,row,row.notes)
     const tracking=`${window.location.origin}/track/${encodeURIComponent(row.order_no)}`
     draft.location.replace(`https://wa.me/${phone}?text=${encodeURIComponent(`${message}\n\nCek status laundry:\n${tracking}`)}`)
   }catch(error){draft.close();throw error}
