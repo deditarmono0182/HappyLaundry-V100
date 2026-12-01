@@ -11,6 +11,7 @@ import { supabase } from '../lib/supabase'
 import {zeroCommissionWarnings,confirmZeroCommission} from '../lib/commissionWarnings'
 import { openWhatsApp } from '../lib/whatsapp'
 import {composeReceiptWhatsApp,escapeReceiptHtml} from '../lib/orderReceipt'
+import {composeNotes,splitNotes,tallyText,tallyTotal,type ItemTally} from '../lib/itemTally'
 import { defaultReceiptPrintSettings, type ReceiptPrintSettings } from '../lib/receiptSettings'
 import { businessDayStart, businessDateTimeLabel, businessParts, BUSINESS_UTC_OFFSET } from '../lib/businessTime'
 import { useAuth } from '../lib/auth'
@@ -102,6 +103,9 @@ export function CashierPage() {
   const [dueAt,setDueAt]=useState('')
   const [dueAtManual,setDueAtManual]=useState(false)
   const [notes,setNotes]=useState('')
+  const [tally,setTally]=useState<ItemTally>([])
+  const [tallyName,setTallyName]=useState('')
+  const [tallyOpen,setTallyOpen]=useState(false)
   const [query,setQuery]=useState('')
   const [serviceCategory,setServiceCategory]=useState('Semua')
   const [servicePickerOpen,setServicePickerOpen]=useState(false)
@@ -356,7 +360,7 @@ export function CashierPage() {
   const reset=()=>{
     setCustomerId('');setNewCustomer(false);setCustomerName('');setCustomerPhone('');setCustomerAddress('')
     setItems([]);setQuantityDraft({});setDiscountValue(0);setDiscountMode('nominal');setPaymentAmount(0)
-    setMethod('cash');setDueAt('');setDueAtManual(false);setNotes('');setQuery('');setWorkerId('');setCourierId('')
+    setMethod('cash');setDueAt('');setDueAtManual(false);setNotes('');setTally([]);setTallyName('');setTallyOpen(false);setQuery('');setWorkerId('');setCourierId('')
     setWorkerExtraIds([]);setCourierExtraIds([]);setWorkerTeamOpen(false);setCourierTeamOpen(false);setMessage('')
   }
 
@@ -494,7 +498,7 @@ export function CashierPage() {
           ${printSettings.show_balance?`<tr><td>Sisa</td><td>${formatIDR(Math.max(0,data.total-data.paid))}</td></tr>`:''}
           ${data.method==='cash'&&data.paid>data.total?`<tr><td>Kembalian</td><td>${formatIDR(data.paid-data.total)}</td></tr>`:''}
         </table>
-        ${data.notes?`<div class="line"></div><p><b>Catatan:</b> ${data.notes}</p>`:''}
+        ${(()=>{const n=splitNotes(data.notes);return `${n.tally?`<div class="line"></div><p><b>Rincian Barang:</b> ${escapeReceiptHtml(n.tally)}</p>`:''}${n.rest?`<div class="line"></div><p><b>Catatan:</b> ${escapeReceiptHtml(n.rest)}</p>`:''}`})()}
       </div>
       <div>
         ${printSettings.show_qr?`<img class="qr" src="${qrUrl}" alt="QR status order"><p class="center small"><b>Scan untuk melihat status laundry</b></p><p class="center small">${statusUrl}</p>`:''}
@@ -527,7 +531,8 @@ export function CashierPage() {
         pelanggan:success.customer,order:success.orderNo,total:formatIDR(success.total),
         estimasi:success.due||'-',usaha:storeSettings?.business_name||'HappyLaundry Babakan'
       },success.items,[],{subtotal:success.subtotal,discount:success.discount,total:success.total,paid_amount:success.paid})
-      const text=`${baseText}\n\nCek status laundry Anda:\n${trackingUrl}`
+      const tallyLine=splitNotes(success.notes).tally
+      const text=`${baseText}${tallyLine?`\n\nRincian barang: ${tallyLine}`:''}\n\nCek status laundry Anda:\n${trackingUrl}`
       openWhatsApp(success.phone,text)
     }catch(err){setMessage(err instanceof Error?err.message:'WhatsApp gagal dibuka.')}
   }
@@ -574,7 +579,7 @@ export function CashierPage() {
       const dueIso=dueInputToIso(effectiveDueAt)
       const {data,error}=await supabase.rpc('v100_create_order',{
         p_customer_id:selectedCustomer,p_discount:Number(discount),p_paid_amount:0,
-        p_notes:notes.trim()||null,p_due_at:dueIso,
+        p_notes:composeNotes(tally,notes)||null,p_due_at:dueIso,
         p_items:items.map(i=>({
           service_id:i.service_id,service_name:i.service_name,unit:i.unit,
           price:i.price,quantity:i.quantity
@@ -613,7 +618,7 @@ export function CashierPage() {
         orderId:result.order_id,orderNo:result.order_no,total,subtotal,discount,paid,
         customer:selectedName,phone:selectedPhone,address:selectedAddress,
         due:dueIso?businessDateTimeLabel(dueIso):'-',
-        method,notes:notes.trim(),items:[...items],
+        method,notes:composeNotes(tally,notes),items:[...items],
         workerName:workerTeamIds.map(id=>commissionEmployees.find(employee=>employee.id===id)?.full_name).filter(Boolean).join(' + ')||'-',
         courierName:courierTeamIds.map(id=>commissionEmployees.find(employee=>employee.id===id)?.full_name).filter(Boolean).join(' + ')||'-',
         cashierName:profile?.full_name||profile?.login_id||'Kasir'
@@ -804,6 +809,12 @@ export function CashierPage() {
               <button type="button" onClick={()=>quickPay('50k')}>Rp50.000</button>
               <button type="button" onClick={()=>quickPay('100k')}>Rp100.000</button>
             </div>
+            <div className="full-field item-tally-trigger">
+              <span>Rincian barang</span>
+              <button type="button" className="secondary-button" onClick={()=>setTallyOpen(true)}>
+                {tally.length?`${tallyText(tally)}`:'+ Isi rincian barang (celana, baju, karpet…)'}
+              </button>
+            </div>
             <label className="full-field">Catatan<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Contoh: tanpa pewangi kuat"/></label>
           </div>
         </section>
@@ -864,6 +875,33 @@ export function CashierPage() {
       </aside>
     </div>
 
+    {tallyOpen&&<Modal title="Rincian Barang" onClose={()=>setTallyOpen(false)} className="tally-modal">
+            <div className="item-tally">
+              <div className="item-tally-presets">
+                {['Baju','Celana','Karpet','Selimut','Seprai','Jaket','Handuk'].map(name=>
+                  <button type="button" key={name} onClick={()=>setTally(current=>current.some(r=>r.name===name)?current.map(r=>r.name===name?{...r,qty:r.qty+1}:r):[...current,{name,qty:1}])}>+ {name}</button>)}
+              </div>
+              {tally.length>0&&<div className="item-tally-list">
+                {tally.map(row=><div className="item-tally-row" key={row.name}>
+                  <b>{row.name}</b>
+                  <div className="item-tally-step">
+                    <button type="button" aria-label={`Kurangi ${row.name}`} onClick={()=>setTally(current=>current.map(r=>r.name===row.name?{...r,qty:r.qty-1}:r).filter(r=>r.qty>0))}>−</button>
+                    <input inputMode="numeric" value={row.qty} aria-label={`Jumlah ${row.name}`} onChange={e=>{const n=Math.floor(Number(e.target.value.replace(/\D/g,'')));setTally(current=>current.map(r=>r.name===row.name?{...r,qty:Number.isFinite(n)?n:0}:r))}} onBlur={()=>setTally(current=>current.filter(r=>r.qty>0))}/>
+                    <button type="button" aria-label={`Tambah ${row.name}`} onClick={()=>setTally(current=>current.map(r=>r.name===row.name?{...r,qty:r.qty+1}:r))}>+</button>
+                  </div>
+                </div>)}
+                <div className="item-tally-total">Total {tallyTotal(tally)} pcs</div>
+              </div>}
+              <div className="item-tally-add">
+                <input value={tallyName} onChange={e=>setTallyName(e.target.value)} placeholder="Jenis lain, mis. Gorden" onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();const name=tallyName.replace(/[|,]/g,' ').trim();if(name){setTally(c=>c.some(r=>r.name===name)?c.map(r=>r.name===name?{...r,qty:r.qty+1}:r):[...c,{name,qty:1}]);setTallyName('')}}}}/>
+                <button type="button" className="secondary-button" onClick={()=>{const name=tallyName.replace(/[|,]/g,' ').trim();if(!name)return;setTally(c=>c.some(r=>r.name===name)?c.map(r=>r.name===name?{...r,qty:r.qty+1}:r):[...c,{name,qty:1}]);setTallyName('')}}>Tambah</button>
+              </div>
+            </div>
+      <div className="modal-actions">
+        {tally.length>0&&<button type="button" className="secondary-button" onClick={()=>setTally([])}>Kosongkan</button>}
+        <button type="button" className="primary-button" onClick={()=>setTallyOpen(false)}>Selesai</button>
+      </div>
+    </Modal>}
     {servicePickerOpen&&<Modal
       title={servicePickerTarget?'Ganti Layanan':'Pilih Layanan'}
       onClose={()=>{setServicePickerOpen(false);setServicePickerTarget(null);setServiceSearch('')}}
