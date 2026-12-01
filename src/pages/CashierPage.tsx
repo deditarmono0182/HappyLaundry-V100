@@ -713,6 +713,12 @@ export function CashierPage() {
               }}><Trash2 size={17}/></button>
             </div>)}
           </div>
+            <div className="item-tally-trigger cashier-tally-after-service">
+              <span>Rincian barang</span>
+              <button type="button" className="secondary-button" onClick={()=>setTallyOpen(true)}>
+                {tally.length?`${tallyText(tally)}`:'+ Isi rincian barang (celana, baju, karpet…)'}
+              </button>
+            </div>
           <label className="cashier-due-after-service">Estimasi Selesai
             <input type="datetime-local" value={dueAt} onChange={e=>{setDueAt(e.target.value);setDueAtManual(true)}}/>
             <small>{autoDueDurationHours>0?`Otomatis dari estimasi layanan terlama (${autoDueDurationHours} jam). Bisa diubah manual.`:'Pilih layanan untuk mengisi estimasi otomatis.'}</small>
@@ -808,12 +814,6 @@ export function CashierPage() {
               <button type="button" onClick={()=>quickPay('exact')}>Uang Pas</button>
               <button type="button" onClick={()=>quickPay('50k')}>Rp50.000</button>
               <button type="button" onClick={()=>quickPay('100k')}>Rp100.000</button>
-            </div>
-            <div className="full-field item-tally-trigger">
-              <span>Rincian barang</span>
-              <button type="button" className="secondary-button" onClick={()=>setTallyOpen(true)}>
-                {tally.length?`${tallyText(tally)}`:'+ Isi rincian barang (celana, baju, karpet…)'}
-              </button>
             </div>
             <label className="full-field">Catatan<input value={notes} onChange={e=>setNotes(e.target.value)} placeholder="Contoh: tanpa pewangi kuat"/></label>
           </div>

@@ -1078,3 +1078,6 @@ html[data-ui="professional"] body .modal-backdrop .tally-modal .item-tally-step 
 html[data-ui="professional"] body .modal-backdrop .tally-modal .item-tally-total{padding:8px 12px;text-align:right;color:var(--hl-pro-muted);font-weight:500}
 html[data-ui="professional"] body .modal-backdrop .tally-modal .item-tally-add{display:grid;grid-template-columns:1fr auto;gap:8px}
 html[data-ui="professional"] body .modal-backdrop .tally-modal .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+
+/* V113.0.211 — tombol Rincian Barang tepat di bawah daftar layanan */
+html[data-ui="professional"] body .app-shell .cashier-tally-after-service{margin-top:10px}
