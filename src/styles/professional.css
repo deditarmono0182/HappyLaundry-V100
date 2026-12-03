@@ -1094,3 +1094,7 @@ html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row smal
 html[data-ui="professional"] body .app-shell .pl-grid{grid-template-columns:minmax(0,1fr)!important;max-width:760px}
 html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row small{display:block;color:var(--hl-pro-muted);font-weight:400}
 html[data-ui="professional"] body .modal-backdrop .pl-detail-subtitle{padding:8px 0 2px;color:var(--hl-pro-muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase;font-weight:500;display:block!important}
+
+/* V113.0.214 — tombol aksi pembayaran kasbon tidak saling menimpa */
+html[data-ui="professional"] body .repay-actions{display:flex!important;flex-direction:column!important;gap:6px!important;align-items:stretch!important;min-width:150px}
+html[data-ui="professional"] body .repay-actions button{width:100%!important;height:auto!important;min-height:36px!important;padding:6px 12px!important;white-space:nowrap!important;overflow:visible!important}

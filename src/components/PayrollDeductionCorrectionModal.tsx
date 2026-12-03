@@ -59,6 +59,7 @@ export function PayrollDeductionCorrectionModal({target,onClose,onSaved}:{target
    {moveTo&&moveTo!==target.month&&<div className="payroll-payment-card" aria-label="Pratinjau pindah bulan"><div><span>Gaji {target.month}: potongan menjadi</span><b>{formatRupiah(0)}</b></div><div><span>Gaji {moveTo}: tambah potongan</span><b>{formatRupiah(target.deduction)}</b></div><div><span>Sisa utang kasbon</span><b>{formatRupiah(target.remaining)}</b></div></div>}
    <label>Alasan Pindah Bulan<input aria-label="Alasan Pindah Bulan Potongan" value={reason} minLength={5} required disabled={busy||target.paid>0} onChange={e=>setReason(e.target.value)} placeholder="Contoh: lupa input saat penutupan November"/></label>
    {error&&<div className="error-box" role="alert">{error}</div>}
+   {(!moveTo||moveTo===target.month||reason.trim().length<5)&&<small>Tombol Pindahkan aktif setelah Anda mengisi bulan tujuan (berbeda dari {target.month}) dan alasan minimal 5 karakter.</small>}
    <div className="form-actions">
     <button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Tutup</button>
     <button type="button" className="secondary-button" disabled={busy} onClick={()=>choose('history')}>Kembali ke Riwayat</button>
