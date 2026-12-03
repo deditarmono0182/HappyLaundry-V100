@@ -149,6 +149,7 @@ export function ProfitLossPage(){
   const [loading,setLoading]=useState(true)
   const [message,setMessage]=useState('')
   const [detail,setDetail]=useState<DetailKey>(null)
+  const [reconOpen,setReconOpen]=useState(false)
 
   const load=useCallback(async()=>{
     const sequence=++loadSequence.current
@@ -522,6 +523,7 @@ export function ProfitLossPage(){
     </div>
 
     if(detail==='operating')return <div className="pl-detail-list">
+      {report.operatingByCategory.length>0&&<><div className="pl-detail-subtitle">Per kategori</div>{report.operatingByCategory.map(([name,value])=><div key={'cat-'+name}><span>{name}</span><b>{formatRupiah(value)}</b></div>)}<div className="pl-detail-subtitle">Rincian transaksi</div></>}
       {report.operatingRows.map(row=><div key={row.id}>
         <span>{row.expense_date} • {row.category_name}{row.description?` • ${row.description}`:''}</span>
         <b>{formatRupiah(row.amount)}</b>
@@ -628,71 +630,25 @@ export function ProfitLossPage(){
     </section>
 
     <section className="pl-grid">
-      <article className="panel pl-card">
-        <div className="panel-heading"><div><h3>Pendapatan</h3><p>Nilai order masuk pada periode terpilih.</p></div></div>
-        <button className="pl-row" onClick={()=>setDetail('revenue')}><span>Omzet / Nilai Order Masuk</span><b>{formatRupiah(report.revenue)}</b></button>
-        <div className="pl-accounting-note">Pendapatan mengikuti nilai order masuk. Pembayaran dan piutang ditampilkan terpisah agar laba tidak tercampur dengan arus kas.</div>
-      </article>
-
-      <article className="panel pl-card">
-        <div className="panel-heading"><div><h3>Biaya Operasional</h3><p>Pengeluaran usaha di luar payroll otomatis.</p></div></div>
-        {report.operatingByCategory.length===0?<div className="report-empty">Belum ada pengeluaran operasional.</div>:
-          report.operatingByCategory.map(([name,value])=><div className="pl-row pl-static-row" key={name}><span>{name}</span><b>{formatRupiah(value)}</b></div>)}
-        <button className="pl-row pl-total-row" onClick={()=>setDetail('operating')}><span>Total Biaya Operasional</span><b>{formatRupiah(report.operating)}</b></button>
-      </article>
-
-      <article className="panel pl-card">
-        <div className="panel-heading"><div><h3>Biaya Karyawan</h3><p>Hak karyawan yang terbentuk dari periode laporan.</p></div></div>
-        <button className="pl-row" onClick={()=>setDetail('attendance')}><span>Uang Hadir</span><b>{formatRupiah(report.attendancePay)}</b></button>
-        <button className="pl-row" onClick={()=>setDetail('allowance')}><span>Tunjangan <small>akrual proporsional</small></span><b>{formatRupiah(report.allowance)}</b></button>
-        <button className="pl-row" onClick={()=>setDetail('bonus')}><span>Bonus <small>akrual proporsional</small></span><b>{formatRupiah(report.bonus)}</b></button>
-        <button className="pl-row" onClick={()=>setDetail('share')}><span>Bagi Hasil</span><b>{formatRupiah(report.revenueShare)}</b></button>
-        <button className="pl-row" onClick={()=>setDetail('production')}><span>Komisi Produksi</span><b>{formatRupiah(report.productionCommission)}</b></button>
-        <button className="pl-row" onClick={()=>setDetail('courier')}><span>Komisi Kurir</span><b>{formatRupiah(report.courierCommission)}</b></button>
-        <button className="pl-row" onClick={()=>setDetail('payroll')}><span>Bagi Hasil Pengelola</span><b>{formatRupiah(report.managerShare)}</b></button>
-        <button className="pl-row pl-total-row" onClick={()=>setDetail('payroll')}><span>Total Biaya Karyawan</span><b>{formatRupiah(report.payroll)}</b></button>
-      </article>
-
-      <article className="panel pl-card pl-cash-position-card">
-        <div className="panel-heading"><div><h3>Posisi Kas & Piutang</h3><p>Pisahkan uang yang sudah diterima dari pendapatan yang masih harus ditagih.</p></div></div>
-        <button className="pl-row pl-info-row" onClick={()=>setDetail('cash')}><span>Kas Masuk <small>uang benar-benar diterima</small></span><b>{formatRupiah(report.cashIn)}</b></button>
-        <button className="pl-row pl-info-row" onClick={()=>setDetail('receivable')}><span>Piutang Belum Tertagih <small>bukan pengurang laba</small></span><b>{formatRupiah(report.receivable)}</b></button>
-        <button className="pl-row pl-cash-surplus-row" onClick={()=>setDetail('cash_surplus')}><span>Surplus Kas Operasional <small>kas masuk - biaya operasional - biaya karyawan</small></span><b>{formatRupiah(report.cashOperatingSurplus)}</b></button>
-      </article>
-
-      <article className="panel pl-card pl-reserve-breakdown-card">
-        <div className="panel-heading"><div><h3>Cadangan & Kewajiban</h3><p>Alokasi yang mengurangi laba setelah cadangan, tetapi bukan otomatis kas keluar.</p></div></div>
-        {report.reserveDetail.length===0
-          ?<div className="report-empty">Belum ada cadangan aktif. Klik <b>Atur Cadangan</b> untuk mengaktifkan.</div>
-          :report.reserveDetail.map(row=><button className="pl-row" key={row.reserve_type} onClick={()=>setDetail('reserves')}>
-            <span>{row.label}
-              <small>{row.method==='fixed'?`${formatRupiah(row.monthly_amount)}/bulan`:`${Number(row.revenue_percent||0)}% omzet`}</small>
-            </span>
-            <b>{formatRupiah(row.amount)}</b>
-          </button>)}
-        <button className="pl-row pl-total-row pl-reserve-grand-total" onClick={()=>setDetail('reserves')}>
-          <span>Total Cadangan & Kewajiban</span>
-          <b>{formatRupiah(report.reserveTotal)}</b>
-        </button>
-      </article>
-
       <article className="panel pl-card pl-summary-card">
         <div className="panel-heading"><div><h3>Ringkasan Laba Rugi</h3><p>Laba usaha dipisahkan dari alokasi cadangan/kewajiban.</p></div></div>
-        <div className="pl-row pl-static-row"><span>Pendapatan</span><b>{formatRupiah(report.revenue)}</b></div>
-        <div className="pl-row pl-static-row"><span>Biaya Operasional</span><b>- {formatRupiah(report.operating)}</b></div>
-        <div className="pl-row pl-static-row"><span>Biaya Karyawan</span><b>- {formatRupiah(report.payroll)}</b></div>
+        <button className="pl-row" onClick={()=>setDetail('revenue')}><span>Pendapatan <small>nilai order masuk, ketuk untuk rincian</small></span><b>{formatRupiah(report.revenue)}</b></button>
+        <button className="pl-row" onClick={()=>setDetail('operating')}><span>Biaya Operasional <small>per kategori dan transaksi</small></span><b>- {formatRupiah(report.operating)}</b></button>
+        <button className="pl-row" onClick={()=>setDetail('payroll')}><span>Biaya Karyawan <small>uang hadir, komisi, bagi hasil</small></span><b>- {formatRupiah(report.payroll)}</b></button>
         <button className="pl-row pl-grand-total" onClick={()=>setDetail('operating_net')}><span>Laba Bersih Operasional</span><b>{formatRupiah(report.operatingNet)}</b></button>
         <button className="pl-row pl-reserve-total" onClick={()=>setDetail('reserves')}><span>Cadangan & Kewajiban</span><b>- {formatRupiah(report.reserveTotal)}</b></button>
         <button className="pl-row pl-final-total" onClick={()=>setDetail('net_after_reserve')}><span>Laba Bersih Setelah Cadangan</span><b>{formatRupiah(report.netAfterReserve)}</b></button>
         <div className="pl-margin"><span>Margin Setelah Cadangan</span><strong>{report.marginAfterReserve.toFixed(2)}%</strong></div>
         <div className="pl-summary-divider"/>
-        <div className="pl-row pl-static-row"><span>Kas Masuk</span><b>{formatRupiah(report.cashIn)}</b></div>
-        <div className="pl-row pl-static-row"><span>Piutang Belum Tertagih</span><b>{formatRupiah(report.receivable)}</b></div>
+        <button className="pl-row" onClick={()=>setReconOpen(true)}><span>Kas Masuk <small>ketuk untuk lihat rincian</small></span><b>{formatRupiah(report.cashIn)}</b></button>
+        <button className="pl-row" onClick={()=>setDetail('receivable')}><span>Piutang Belum Tertagih <small>daftar nota belum lunas</small></span><b>{formatRupiah(report.receivable)}</b></button>
         <button className="pl-row pl-cash-surplus-row" onClick={()=>setDetail('cash_surplus')}><span>Surplus Kas Operasional</span><b>{formatRupiah(report.cashOperatingSurplus)}</b></button>
       </article>
     </section>
 
-    <CashReconciliation from={appliedFrom} to={appliedTo} revenue={report.revenue} receivable={report.receivable} cashIn={report.cashIn}/>
+    {reconOpen&&<Modal title="Rincian Kas Masuk" onClose={()=>setReconOpen(false)} className="pl-recon-modal">
+      <CashReconciliation from={appliedFrom} to={appliedTo} revenue={report.revenue} receivable={report.receivable} cashIn={report.cashIn}/>
+    </Modal>}
 
     <div className="pl-note">
       <ReceiptText size={17}/>

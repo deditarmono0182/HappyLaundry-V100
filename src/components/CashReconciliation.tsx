@@ -49,14 +49,14 @@ export function CashReconciliation({from,to,revenue,receivable,cashIn}:{from:str
     return()=>{++sequence.current}
   },[from,to])
 
-  if(error)return <article className="panel pl-card pl-recon-card"><div className="panel-heading"><div><h3>Rekonsiliasi Omzet ke Kas Masuk</h3><p>Tidak dapat dimuat: {error}</p></div></div></article>
-  if(!parts)return <article className="panel pl-card pl-recon-card"><div className="panel-heading"><div><h3>Rekonsiliasi Omzet ke Kas Masuk</h3><p>Memuat…</p></div></div></article>
+  if(error)return <div className="pl-recon-card"><p>Tidak dapat dimuat: {error}</p></div>
+  if(!parts)return <div className="pl-recon-card"><p>Memuat…</p></div>
   const paidOnPeriodNotes=Math.max(0,revenue-receivable)
   const after=Math.max(0,paidOnPeriodNotes-parts.periodPaid)
   const total=parts.periodPaid+parts.old+parts.cancelled
   const gap=cashIn-total
-  return <article className="panel pl-card pl-recon-card">
-    <div className="panel-heading"><div><h3>Rekonsiliasi Omzet ke Kas Masuk</h3><p>Omzet dihitung dari tanggal nota dibuat, Kas Masuk dari tanggal pembayaran dicatat.</p></div></div>
+  return <div className="pl-recon-card">
+    <p className="pl-recon-intro">Omzet dihitung dari tanggal nota dibuat, Kas Masuk dari tanggal pembayaran dicatat.</p>
     <div className="pl-row pl-static-row"><span>Omzet <small>dasar: tanggal nota</small></span><b>{formatRupiah(revenue)}</b></div>
     <div className="pl-row pl-static-row"><span>Piutang <small>sisa tagihan nota periode ini</small></span><b>- {formatRupiah(receivable)}</b></div>
     <div className="pl-row pl-static-row pl-recon-sub"><span>Dibayar atas nota periode ini <small>sampai hari ini</small></span><b>{formatRupiah(paidOnPeriodNotes)}</b></div>
@@ -65,5 +65,5 @@ export function CashReconciliation({from,to,revenue,receivable,cashIn}:{from:str
     {parts.cancelled>0&&<div className="pl-row pl-static-row"><span>Pembayaran nota batal <small>ikut dihitung di Kas Masuk, mohon dicek</small></span><b>+ {formatRupiah(parts.cancelled)}</b></div>}
     {Math.abs(gap)>=1&&<div className="pl-row pl-static-row"><span>Selisih belum terjelaskan <small>muat ulang; jika tetap ada, laporkan</small></span><b>{gap>0?'+ ':'- '}{formatRupiah(Math.abs(gap))}</b></div>}
     <div className="pl-row pl-total-row"><span>Kas Masuk <small>dasar: tanggal bayar</small></span><b>{formatRupiah(cashIn)}</b></div>
-  </article>
+  </div>
 }

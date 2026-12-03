@@ -1083,7 +1083,14 @@ html[data-ui="professional"] body .modal-backdrop .tally-modal .modal-actions{di
 html[data-ui="professional"] body .app-shell .cashier-tally-after-service{margin-top:10px}
 
 /* V113.0.212 — Rekonsiliasi Omzet ke Kas Masuk (Laba Rugi) */
-html[data-ui="professional"] body .app-shell .pl-recon-card{margin-top:14px}
-html[data-ui="professional"] body .app-shell .pl-recon-card .pl-row small{display:block;color:var(--hl-pro-muted);font-weight:400}
-html[data-ui="professional"] body .app-shell .pl-recon-card .pl-row b{font-weight:500;white-space:nowrap}
-html[data-ui="professional"] body .app-shell .pl-recon-card .pl-recon-sub{background:var(--hl-pro-soft);border-radius:8px}
+html[data-ui="professional"] body .modal-backdrop .pl-recon-modal{width:min(520px,100%)}
+html[data-ui="professional"] body .modal-backdrop .pl-recon-intro{margin:0 0 6px;color:var(--hl-pro-muted)}
+html[data-ui="professional"] body .modal-backdrop .pl-recon-card .pl-row small{display:block;color:var(--hl-pro-muted);font-weight:400}
+html[data-ui="professional"] body .modal-backdrop .pl-recon-card .pl-row b{font-weight:500;white-space:nowrap}
+html[data-ui="professional"] body .modal-backdrop .pl-recon-card .pl-recon-sub{background:var(--hl-pro-soft);border-radius:8px}
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row small{display:block;color:var(--hl-pro-muted);font-weight:400}
+
+/* V113.0.213 — Laba Rugi: satu daftar ringkas, rincian lewat popup */
+html[data-ui="professional"] body .app-shell .pl-grid{grid-template-columns:minmax(0,1fr)!important;max-width:760px}
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row small{display:block;color:var(--hl-pro-muted);font-weight:400}
+html[data-ui="professional"] body .modal-backdrop .pl-detail-subtitle{padding:8px 0 2px;color:var(--hl-pro-muted);font-size:12px;letter-spacing:.05em;text-transform:uppercase;font-weight:500;display:block!important}
