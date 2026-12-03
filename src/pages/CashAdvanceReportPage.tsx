@@ -1,3 +1,5 @@
+import {businessMonthKey} from '../lib/businessTime'
+import {emptyMonthlyCashAdvance,monthlyCashAdvance} from '../lib/monthlyCashAdvance'
 import {loadCashAdvanceRepayments,type CashAdvanceRepayment} from '../lib/cashAdvanceRepayments'
 import {canAccess} from '../lib/permissions'
 import {type CashAdvanceLimit} from '../lib/cashAdvanceLimit'
@@ -30,6 +32,7 @@ export function CashAdvanceReportPage(){
   const [limits,setLimits]=useState<CashAdvanceLimit[]>([])
   const [loading,setLoading]=useState(true)
   const [error,setError]=useState('')
+  const [month,setMonth]=useState(businessMonthKey)
   const [query,setQuery]=useState('')
   const [includeClosed,setIncludeClosed]=useState(true)
   const detailsRef=useRef<HTMLElement|null>(null)
@@ -94,10 +97,45 @@ export function CashAdvanceReportPage(){
     summary:[['Total Kasbon',current?current.total:totals.total],['Total Terbayar / Selisih Saldo',current?current.paid:totals.paid],['Total Sisa',current?current.remaining:totals.remaining],...(current?[["Gaji Tersedia Bulan Ini",Number(limitFor(current.employee.id)?.salary_available||0)],["Kelebihan Kasbon",Number(limitFor(current.employee.id)?.excess||0)]]:[])] as Array<[string,string|number]>
   })}
 
+  const monthlyRows=useMemo(()=>{
+    if(!data||!month)return []
+    const values=monthlyCashAdvance(month,data.advances,data.deductions,repayments,data.corrections)
+    return data.employees.flatMap(employee=>{
+      const row=values.get(employee.id)
+      return row&&`${employee.name} ${employee.login_id}`.toLowerCase().includes(query.trim().toLowerCase())?[{employee,...row}]:[]
+    }).sort((a,b)=>a.employee.name.localeCompare(b.employee.name,'id'))
+  },[data,month,query,repayments])
+  const totals=monthlyRows.reduce((a,r)=>({issued:a.issued+r.issued,salary:a.salary+r.salary,cash:a.cash+r.cash,transfer:a.transfer+r.transfer}),emptyMonthlyCashAdvance())
+  const paid=(r:typeof totals)=>r.salary+r.cash+r.transfer
+  const monthlyHeaders=['Karyawan','Kasbon Baru','Potong Gaji','Tunai','Transfer','Total Dibayar']
+  const monthlyExport=()=>({
+    title:'Rekap Kasbon Bulanan',filename:`kasbon-bulanan-${month}`,subtitle:`Periode transaksi ${month} (WIB) • Transaksi dibatalkan tidak dihitung`,
+    headers:monthlyHeaders,rows:monthlyRows.map(r=>[r.employee.name,r.issued,r.salary,r.cash,r.transfer,paid(r)]),
+    summary:[['Kasbon Baru',totals.issued],['Total Dibayar',paid(totals)]] as Array<[string,number]>
+  })
   const current=currentSelection
   if(!allowed)return <div className="error-box">Laporan kasbon memerlukan akses Keuangan.</div>
   return <>
     <PageHeader eyebrow="KEUANGAN • KASBON" title="Laporan Kasbon Karyawan" description="Ringkasan seluruh karyawan dan riwayat rinci transaksi kasbon. Pengajuan dan persetujuan tersedia langsung di halaman Keuangan." action={<button className="secondary-button" onClick={()=>navigate('/finance')}><ChevronLeft size={16}/>Keuangan</button>}/>
+    <section className="panel" style={{padding:16}}>
+      <h2>Rekap Kasbon Bulanan</h2>
+      <div className="cash-report-toolbar">
+        <label>Bulan transaksi <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+        <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>downloadXls(monthlyExport())}>Excel Bulanan</button>
+        <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>printPdf(monthlyExport())}>PDF Bulanan</button>
+      </div>
+      <p>Kasbon baru mengikuti tanggal pemberian (nominal awal). Pembayaran mengikuti tanggal dicatat (WIB), termasuk pembayaran atas kasbon bulan sebelumnya. Koreksi saldo dan transaksi yang dibatalkan tidak dihitung sebagai pembayaran.</p>
+      {data&&!loading&&month&&<>
+        <div className="cash-report-stats">
+          <div><span>Kasbon Baru</span><strong>{formatRupiah(totals.issued)}</strong></div>
+          <div><span>Total Dibayar</span><strong>{formatRupiah(paid(totals))}</strong></div>
+        </div>
+        <div className="table-wrap"><table><thead><tr>{monthlyHeaders.map(h=><th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{monthlyRows.map(r=><tr key={r.employee.id}><td>{r.employee.name}</td>{[r.issued,r.salary,r.cash,r.transfer,paid(r)].map((amount,i)=><td key={i}>{formatRupiah(amount)}</td>)}</tr>)}
+            {!monthlyRows.length&&<tr><td colSpan={6}>Tidak ada transaksi pada bulan dan pencarian ini.</td></tr>}
+          </tbody></table></div>
+      </>}
+    </section>
     <section className="panel" style={{padding:16}}>
       <div className="cash-report-toolbar">
         <input aria-label="Cari karyawan" placeholder="Cari nama / ID karyawan..." value={query} onChange={e=>setQuery(e.target.value)}/>
