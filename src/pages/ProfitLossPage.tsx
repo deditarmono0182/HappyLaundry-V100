@@ -1,3 +1,4 @@
+import {CashReconciliation} from '../components/CashReconciliation'
 import {loadCommissionLedger} from '../lib/commissionLedger'
 import {managerSharesForRange} from '../lib/managerShare'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -690,6 +691,8 @@ export function ProfitLossPage(){
         <button className="pl-row pl-cash-surplus-row" onClick={()=>setDetail('cash_surplus')}><span>Surplus Kas Operasional</span><b>{formatRupiah(report.cashOperatingSurplus)}</b></button>
       </article>
     </section>
+
+    <CashReconciliation from={appliedFrom} to={appliedTo} revenue={report.revenue} receivable={report.receivable} cashIn={report.cashIn}/>
 
     <div className="pl-note">
       <ReceiptText size={17}/>

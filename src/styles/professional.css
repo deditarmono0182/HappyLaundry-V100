@@ -1081,3 +1081,9 @@ html[data-ui="professional"] body .modal-backdrop .tally-modal .modal-actions{di
 
 /* V113.0.211 — tombol Rincian Barang tepat di bawah daftar layanan */
 html[data-ui="professional"] body .app-shell .cashier-tally-after-service{margin-top:10px}
+
+/* V113.0.212 — Rekonsiliasi Omzet ke Kas Masuk (Laba Rugi) */
+html[data-ui="professional"] body .app-shell .pl-recon-card{margin-top:14px}
+html[data-ui="professional"] body .app-shell .pl-recon-card .pl-row small{display:block;color:var(--hl-pro-muted);font-weight:400}
+html[data-ui="professional"] body .app-shell .pl-recon-card .pl-row b{font-weight:500;white-space:nowrap}
+html[data-ui="professional"] body .app-shell .pl-recon-card .pl-recon-sub{background:var(--hl-pro-soft);border-radius:8px}
