@@ -17,7 +17,7 @@ export function monthlyCashAdvance(month:string,issues:Issue[],deductions:Deduct
     row[field]+=Number(amount)
     rows.set(id,row)
   }
-  for(const a of issues)if(active.has(a.id)&&businessMonthKey(a.issued_at)===month)add(a.employee_id,'issued',original.get(a.id)??a.amount)
+  for(const a of issues)if(active.has(a.id)&&businessMonthKey(a.issued_at)===month)add(a.employee_id,'issued',a.amount)
   for(const d of deductions)if(active.has(d.cash_advance_id)&&businessMonthKey(d.created_at)===month)add(d.employee_id,'salary',d.amount)
   for(const p of payments)if(!p.cancelled_at&&businessMonthKey(p.created_at)===month)add(p.employee_id,p.method,p.amount)
   return rows

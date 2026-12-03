@@ -71,12 +71,11 @@ export function CashAdvanceReportPage(){
   const events=useMemo(()=>{
     if(!data||!effectiveSelected)return [] as {id:string;date:string;kind:string;amount:number;details:string}[]
     const issue=advances.map(a=>{
-      const corrections=data.corrections.filter(c=>c.cash_advance_id===a.id).sort((x,y)=>x.corrected_at.localeCompare(y.corrected_at)||x.id.localeCompare(y.id))
-      const original=corrections.length?number(corrections[0].old_amount):number(a.amount)
-      return {id:'i'+a.id,date:a.issued_at,kind:'Kasbon diberikan',amount:original,details:a.note||'—'}
+      // Nominal setelah koreksi: baris koreksi di bawah hanya informasi, tidak dijumlahkan lagi.
+      return {id:'i'+a.id,date:a.issued_at,kind:'Kasbon diberikan',amount:number(a.amount),details:a.note||'—'}
     })
     const deductions=data.deductions.filter(d=>d.employee_id===effectiveSelected&&advances.some(a=>a.id===d.cash_advance_id)).map(d=>({id:'d'+d.id,date:d.created_at,kind:'Potongan gaji',amount:-number(d.amount),details:'Periode gaji '+d.payroll_month}))
-    const corrections=data.corrections.filter(c=>c.employee_id===effectiveSelected&&advances.some(a=>a.id===c.cash_advance_id)).map(c=>({id:'c'+c.id,date:c.corrected_at,kind:'Koreksi nominal',amount:number(c.new_amount)-number(c.old_amount),details:`${c.reason} • ${formatRupiah(number(c.old_amount))} → ${formatRupiah(number(c.new_amount))}`}))
+    const corrections=data.corrections.filter(c=>c.employee_id===effectiveSelected&&advances.some(a=>a.id===c.cash_advance_id)).map(c=>({id:'c'+c.id,date:c.corrected_at,kind:'Koreksi nominal (info)',amount:0,details:`${c.reason} • ${formatRupiah(number(c.old_amount))} → ${formatRupiah(number(c.new_amount))}`}))
     const payments=repayments.filter(p=>p.employee_id===effectiveSelected).flatMap(p=>[
       {id:'pay'+p.id,date:p.created_at,kind:p.method==='cash'?'Bayar kasbon tunai':'Bayar kasbon transfer',amount:-Number(p.amount),details:[p.reference,p.note].filter(Boolean).join(' • ')||'—'},
       ...(p.cancelled_at?[{id:'void'+p.id,date:p.cancelled_at,kind:'Pembatalan pembayaran kasbon',amount:Number(p.amount),details:p.cancel_reason||'—'}]:[])
@@ -124,7 +123,7 @@ export function CashAdvanceReportPage(){
         <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>downloadXls(monthlyExport())}>Excel Bulanan</button>
         <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>printPdf(monthlyExport())}>PDF Bulanan</button>
       </div>
-      <p>Kasbon baru mengikuti tanggal pemberian (nominal awal). Pembayaran mengikuti tanggal dicatat (WIB), termasuk pembayaran atas kasbon bulan sebelumnya. Koreksi saldo dan transaksi yang dibatalkan tidak dihitung sebagai pembayaran.</p>
+      <p>Kasbon baru mengikuti tanggal pemberian (nominal setelah koreksi). Pembayaran mengikuti tanggal dicatat (WIB), termasuk pembayaran atas kasbon bulan sebelumnya. Koreksi saldo dan transaksi yang dibatalkan tidak dihitung sebagai pembayaran.</p>
       {data&&!loading&&month&&<>
         <div className="cash-report-stats">
           <div><span>Kasbon Baru</span><strong>{formatRupiah(totals.issued)}</strong></div>
@@ -174,7 +173,7 @@ export function CashAdvanceReportPage(){
         {events.length===0&&<tr><td colSpan={4}>Belum ada riwayat.</td></tr>}
       </tbody></table></div>
       {!!limitFor(current.employee.id)?.approvals?.length&&<><h4>Persetujuan Owner atas Kelebihan Kasbon</h4><div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Gaji Saat Disetujui</th><th>Saldo Kasbon Saat Disetujui</th><th>Kelebihan</th><th>Alasan</th></tr></thead><tbody>{limitFor(current.employee.id)?.approvals?.map(a=><tr key={a.id}><td>{date(a.approved_at)}</td><td>{formatRupiah(Number(a.salary_available))}</td><td>{formatRupiah(Number(a.outstanding_after))}</td><td>{formatRupiah(Number(a.excess))}</td><td>{a.reason}</td></tr>)}</tbody></table></div></>}
-      <p className="cash-report-note">Nominal potongan gaji ditampilkan negatif; koreksi mencatat perubahan nominal. Saldo tersisa mengikuti catatan kasbon. Selisih saldo di luar potongan gaji tidak memiliki rincian metode/tanggal pembayaran pada data lama dan tidak dianggap otomatis sebagai pembayaran tunai.</p>
+      <p className="cash-report-note">Nominal potongan gaji ditampilkan negatif; baris koreksi nominal hanya informasi karena nominal kasbon di atas sudah memakai angka setelah koreksi. Saldo tersisa mengikuti catatan kasbon. Selisih saldo di luar potongan gaji tidak memiliki rincian metode/tanggal pembayaran pada data lama dan tidak dianggap otomatis sebagai pembayaran tunai.</p>
     </section>}
   </>
 }
