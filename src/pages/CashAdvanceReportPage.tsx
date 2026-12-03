@@ -123,7 +123,7 @@ export function CashAdvanceReportPage(){
         <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>downloadXls(monthlyExport())}>Excel Bulanan</button>
         <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>printPdf(monthlyExport())}>PDF Bulanan</button>
       </div>
-      <p>Kasbon baru mengikuti tanggal pemberian (nominal setelah koreksi). Pembayaran mengikuti tanggal dicatat (WIB), termasuk pembayaran atas kasbon bulan sebelumnya. Koreksi saldo dan transaksi yang dibatalkan tidak dihitung sebagai pembayaran.</p>
+      <p>Kasbon baru mengikuti tanggal pemberian (nominal setelah koreksi). Potong Gaji mengikuti bulan gaji yang dipilih saat potongan dibuat. Tunai dan Transfer mengikuti tanggal bayar (WIB), termasuk pembayaran atas kasbon bulan sebelumnya. Koreksi saldo dan transaksi yang dibatalkan tidak dihitung sebagai pembayaran.</p>
       {data&&!loading&&month&&<>
         <div className="cash-report-stats">
           <div><span>Kasbon Baru</span><strong>{formatRupiah(totals.issued)}</strong></div>

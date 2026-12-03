@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent} from 'react'
+import {businessDateKey} from '../lib/businessTime'
 import {supabase} from '../lib/supabase'
 import {loadCashAdvanceRepayments,type CashAdvanceRepayment} from '../lib/cashAdvanceRepayments'
 import {formatRupiah} from '../lib/format'
@@ -6,7 +7,7 @@ import {BUSINESS_TIME_ZONE} from '../lib/businessTime'
 import {downloadXls,printPdf} from '../lib/exportData'
 export function CashAdvanceRepayments({employee,remaining,onSaved}:{employee:{id:string;full_name:string};remaining:number;onSaved:()=>Promise<void>}){
  const [rows,setRows]=useState<CashAdvanceRepayment[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState(''),[revision,setRevision]=useState(0)
- const [open,setOpen]=useState(false),[amount,setAmount]=useState(''),[method,setMethod]=useState<'cash'|'transfer'>('cash'),[reference,setReference]=useState(''),[note,setNote]=useState(''),[busy,setBusy]=useState(false)
+ const [open,setOpen]=useState(false),[amount,setAmount]=useState(''),[method,setMethod]=useState<'cash'|'transfer'>('cash'),[reference,setReference]=useState(''),[note,setNote]=useState(''),[paidOn,setPaidOn]=useState(()=>businessDateKey()),[busy,setBusy]=useState(false)
  const [cancelId,setCancelId]=useState(''),[cancelReason,setCancelReason]=useState('')
  const pending=useRef(false),request=useRef<{key:string;payload:string}|null>(null)
  useEffect(()=>{let alive=true;setLoading(true);setError('');void loadCashAdvanceRepayments(employee.id).then(r=>{if(alive)setRows(r)}).catch(e=>{if(alive)setError(String(e.message||e))}).finally(()=>{if(alive)setLoading(false)});return()=>{alive=false}},[employee.id,revision])
@@ -14,7 +15,9 @@ export function CashAdvanceRepayments({employee,remaining,onSaved}:{employee:{id
  const save=async(e:FormEvent)=>{
   e.preventDefault();if(pending.current)return
   if(!valid){setError('Periksa nominal, sisa utang, dan referensi transfer.');return}
-  const args={p_employee_id:employee.id,p_amount:value,p_method:method,p_reference:reference.trim()||null,p_note:note.trim()||null}
+  const todayKey=businessDateKey()
+  if(!paidOn||paidOn>todayKey){setError('Tanggal pembayaran tidak boleh kosong atau di masa depan.');return}
+  const args={p_employee_id:employee.id,p_amount:value,p_method:method,p_reference:reference.trim()||null,p_note:note.trim()||null,...(paidOn!==todayKey?{p_paid_on:paidOn}:{})}
   const payload=JSON.stringify(args)
   if(request.current?.payload!==payload)request.current={key:globalThis.crypto.randomUUID(),payload}
   pending.current=true;setBusy(true);setError('')
@@ -22,7 +25,7 @@ export function CashAdvanceRepayments({employee,remaining,onSaved}:{employee:{id
    const r=await supabase.rpc('v113153_receive_cash_advance_repayment',{...args,p_request_id:request.current!.key})
    if(r.error)throw r.error
    await onSaved()
-  }catch(e){setError(String((e as {message?:string})?.message||e))}
+  }catch(e){const code=(e as {code?:string})?.code;setError(code==='PGRST202'&&paidOn!==todayKey?'Fitur tanggal mundur butuh SQL 093 dijalankan dulu di Supabase.':String((e as {message?:string})?.message||e))}
   finally{pending.current=false;setBusy(false)}
  }
  const cancel=async(e:FormEvent)=>{
@@ -48,6 +51,8 @@ export function CashAdvanceRepayments({employee,remaining,onSaved}:{employee:{id
    <label>Metode Pembayaran Kasbon<select aria-label="Metode Pembayaran Kasbon" value={method} disabled={busy} onChange={e=>setMethod(e.target.value as 'cash'|'transfer')}><option value="cash">Tunai</option><option value="transfer">Transfer</option></select></label>
    <label>Nominal Pembayaran Kasbon<input aria-label="Nominal Pembayaran Kasbon" type="number" min="1" max={remaining} step="0.01" value={amount} disabled={busy} required onChange={e=>setAmount(e.target.value)}/></label>
    <label>Referensi / Bukti Transfer<input aria-label="Referensi Pembayaran Kasbon" value={reference} disabled={busy} required={method==='transfer'} minLength={method==='transfer'?3:undefined} onChange={e=>setReference(e.target.value)} placeholder="Nomor referensi transfer atau keterangan penerimaan"/></label>
+   <label>Tanggal Pembayaran<input aria-label="Tanggal Pembayaran Kasbon" type="date" value={paidOn} max={businessDateKey()} disabled={busy} required onChange={e=>setPaidOn(e.target.value)}/></label>
+   {paidOn&&paidOn<businessDateKey()&&<div className="info-box">Pembayaran dicatat pada <b>{paidOn}</b> (bulan {paidOn.slice(0,7)}), bukan hari ini. Kas Harian dan laporan bulan itu ikut berubah.</div>}
    <label>Keterangan Pembayaran<input aria-label="Keterangan Pembayaran Kasbon" value={note} disabled={busy} onChange={e=>setNote(e.target.value)}/></label>
    {valid&&<div className="info-box">Sisa utang setelah pembayaran: <b>{formatRupiah(remaining-value)}</b>. Potongan gaji dan sisa gaji tetap.</div>}
    <div className="form-actions"><button type="button" className="secondary-button" disabled={busy} onClick={()=>setOpen(false)}>Tutup Form Pembayaran</button><button className="primary-button" disabled={busy||!valid}>{busy?'Menyimpan...':'Simpan Pembayaran Kasbon'}</button></div>

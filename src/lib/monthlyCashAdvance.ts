@@ -1,7 +1,7 @@
 import {businessMonthKey} from './businessTime'
 
 type Issue={id:string;employee_id:string;issued_at:string;amount:number;cancelled_at:string|null}
-type Deduction={employee_id:string;cash_advance_id:string;created_at:string;amount:number}
+type Deduction={employee_id:string;cash_advance_id:string;created_at:string;payroll_month:string;amount:number}
 type Repayment={employee_id:string;created_at:string;amount:number;method:'cash'|'transfer';cancelled_at:string|null}
 type Correction={cash_advance_id:string;old_amount:number;corrected_at:string;id:string}
 export type MonthlyCashAdvance={issued:number;salary:number;cash:number;transfer:number}
@@ -18,7 +18,7 @@ export function monthlyCashAdvance(month:string,issues:Issue[],deductions:Deduct
     rows.set(id,row)
   }
   for(const a of issues)if(active.has(a.id)&&businessMonthKey(a.issued_at)===month)add(a.employee_id,'issued',a.amount)
-  for(const d of deductions)if(active.has(d.cash_advance_id)&&businessMonthKey(d.created_at)===month)add(d.employee_id,'salary',d.amount)
+  for(const d of deductions)if(active.has(d.cash_advance_id)&&String(d.payroll_month||'').slice(0,7)===month)add(d.employee_id,'salary',d.amount)
   for(const p of payments)if(!p.cancelled_at&&businessMonthKey(p.created_at)===month)add(p.employee_id,p.method,p.amount)
   return rows
 }
