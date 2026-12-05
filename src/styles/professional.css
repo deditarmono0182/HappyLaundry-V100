@@ -1098,3 +1098,29 @@ html[data-ui="professional"] body .modal-backdrop .pl-detail-subtitle{padding:8p
 /* V113.0.214 — tombol aksi pembayaran kasbon tidak saling menimpa */
 html[data-ui="professional"] body .repay-actions{display:flex!important;flex-direction:column!important;gap:6px!important;align-items:stretch!important;min-width:150px}
 html[data-ui="professional"] body .repay-actions button{width:100%!important;height:auto!important;min-height:36px!important;padding:6px 12px!important;white-space:nowrap!important;overflow:visible!important}
+
+/* V113.0.215 — tanda tangan elektronik terima kasbon */
+html[data-ui="professional"] body .app-shell .sign-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border:1px solid var(--hl-pro-blue);background:var(--hl-pro-soft)}
+html[data-ui="professional"] body .app-shell .sign-banner b{font-weight:500}
+html[data-ui="professional"] body .sign-open{min-height:38px;height:auto;padding:6px 14px;border:1px solid var(--hl-pro-blue);border-radius:8px;background:var(--hl-pro-blue);color:#fff;font-weight:500;white-space:nowrap}
+html[data-ui="professional"] body .sign-receipt-button{display:inline-flex;flex-direction:column;gap:4px}
+html[data-ui="professional"] body .sign-receipt-button button{min-height:34px;height:auto;padding:4px 10px;white-space:nowrap;font-weight:500}
+html[data-ui="professional"] body .sign-error{color:#b3261e}
+html[data-ui="professional"] body .modal-backdrop .sign-modal{width:min(480px,100%)}
+html[data-ui="professional"] body .modal-backdrop .sign-modal-body{display:grid;gap:12px}
+html[data-ui="professional"] body .modal-backdrop .sign-rows>div{display:flex;justify-content:space-between;gap:12px;padding:7px 0;border-bottom:1px solid var(--hl-pro-border)}
+html[data-ui="professional"] body .modal-backdrop .sign-rows span{color:var(--hl-pro-muted)}
+html[data-ui="professional"] body .modal-backdrop .sign-rows b{font-weight:500;text-align:right}
+html[data-ui="professional"] body .modal-backdrop .sign-rows .sign-total b{font-weight:600}
+html[data-ui="professional"] body .modal-backdrop .sign-statement{background:var(--hl-pro-soft);border-radius:8px;padding:10px 12px}
+html[data-ui="professional"] body .modal-backdrop .sign-label{color:var(--hl-pro-muted);font-weight:500}
+html[data-ui="professional"] body .modal-backdrop .signature-pad{position:relative;height:160px;border:1.5px dashed var(--hl-pro-border);border-radius:10px;background:#fff;touch-action:none}
+html[data-ui="professional"] body .modal-backdrop .signature-pad canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px;touch-action:none}
+html[data-ui="professional"] body .modal-backdrop .signature-pad-hint{position:absolute;inset:0;display:grid;place-items:center;color:#8896a8;pointer-events:none}
+html[data-ui="professional"] body .modal-backdrop .sign-pad-tools{display:flex;justify-content:flex-end;margin-top:-6px}
+html[data-ui="professional"] body .modal-backdrop .sign-clear{min-height:34px;height:auto;padding:4px 12px;border:1px solid var(--hl-pro-border);border-radius:8px;background:var(--hl-pro-surface);color:var(--hl-pro-text)}
+html[data-ui="professional"] body .modal-backdrop .sign-agree{display:flex;gap:10px;align-items:flex-start}
+html[data-ui="professional"] body .modal-backdrop .sign-agree input{width:20px;height:20px;margin-top:2px;flex:none}
+html[data-ui="professional"] body .modal-backdrop .sign-submit{width:100%;min-height:44px;height:auto;border:1px solid var(--hl-pro-blue);border-radius:8px;background:var(--hl-pro-blue);color:#fff;font-weight:500}
+html[data-ui="professional"] body .modal-backdrop .sign-submit:disabled{opacity:.45}
+html[data-ui="professional"] body .modal-backdrop .sign-modal-body small{color:var(--hl-pro-muted)}

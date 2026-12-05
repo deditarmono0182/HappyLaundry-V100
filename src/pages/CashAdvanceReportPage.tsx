@@ -2,6 +2,8 @@ import {businessMonthKey} from '../lib/businessTime'
 import {emptyMonthlyCashAdvance,monthlyCashAdvance} from '../lib/monthlyCashAdvance'
 import {loadCashAdvanceRepayments,type CashAdvanceRepayment} from '../lib/cashAdvanceRepayments'
 import {canAccess} from '../lib/permissions'
+import {loadSignStatus,type SignStatus} from '../lib/cashAdvanceSignature'
+import {CashAdvanceReceiptButton} from '../components/CashAdvanceReceiptButton'
 import {type CashAdvanceLimit} from '../lib/cashAdvanceLimit'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -67,6 +69,13 @@ export function CashAdvanceReportPage(){
   const effectiveSelected=selectedParam
   const currentSelection=useMemo(()=>summaries.find(row=>row.employee.id===effectiveSelected)||null,[summaries,effectiveSelected])
   useEffect(()=>{if(currentSelection&&detailsRef.current)detailsRef.current.scrollIntoView({behavior:'smooth',block:'start'})},[currentSelection?.employee.id])
+  const [signMap,setSignMap]=useState<Record<string,SignStatus>>({})
+  useEffect(()=>{
+    let live=true
+    if(!effectiveSelected||!allowed){setSignMap({});return}
+    loadSignStatus(effectiveSelected).then(m=>{if(live)setSignMap(m)}).catch(()=>{if(live)setSignMap({})})
+    return ()=>{live=false}
+  },[effectiveSelected,allowed])
   const advances=useMemo(()=>data?.advances.filter(a=>a.employee_id===effectiveSelected&&!a.cancelled_at)||[],[data,effectiveSelected])
   const events=useMemo(()=>{
     if(!data||!effectiveSelected)return [] as {id:string;date:string;kind:string;amount:number;details:string}[]
@@ -164,8 +173,8 @@ export function CashAdvanceReportPage(){
       <div className="cash-report-detail-heading"><div><h3>Riwayat Kasbon — {current.employee.name}</h3><p>Total kasbon {formatRupiah(current.total)} • Terbayar / selisih saldo {formatRupiah(current.paid)} • Sisa {formatRupiah(current.remaining)}</p></div><div className="cash-report-actions"><button className="secondary-button" disabled={loading} onClick={()=>downloadXls(exportOptions(true))}><FileSpreadsheet size={16}/>Excel Karyawan</button><button className="secondary-button" disabled={loading} onClick={()=>printPdf(exportOptions(true))}><Printer size={16}/>Print Karyawan</button><button className="secondary-button" onClick={()=>{setSearchParams({})}}>Tutup Rincian</button></div></div>
       {limitFor(current.employee.id)&&<div className={Number(limitFor(current.employee.id)?.excess)>0?'error-box':'info-box'} role="status">Gaji tersedia bulan {limitFor(current.employee.id)?.payroll_month.slice(0,7)}: <b>{formatRupiah(Number(limitFor(current.employee.id)?.salary_available))}</b>. {Number(limitFor(current.employee.id)?.excess)>0?`⚠ Kasbon melebihi gaji sebesar ${formatRupiah(Number(limitFor(current.employee.id)?.excess))}.`:'Saldo kasbon masih dalam batas gaji tersedia.'} Gaji dihitung dari data tercatat, setelah potongan kasbon dan pembayaran gaji.</div>}
       <h4>Seluruh Kasbon Karyawan</h4>
-      <div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Kasbon (setelah koreksi)</th><th>Potongan / Pembayaran</th><th>Saldo Tersisa</th><th>Status</th><th>Keterangan</th></tr></thead><tbody>
-        {advances.map(a=><tr key={a.id}><td>{date(a.issued_at)}</td><td>{formatRupiah(number(a.amount))}</td><td>{formatRupiah(Math.max(0,number(a.amount)-number(a.remaining_amount)))}</td><td>{formatRupiah(number(a.remaining_amount))}</td><td>{number(a.remaining_amount)>0?'Aktif':'Lunas'}</td><td>{a.note||'—'}</td></tr>)}
+      <div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Kasbon (setelah koreksi)</th><th>Potongan / Pembayaran</th><th>Saldo Tersisa</th><th>Status</th><th>Keterangan</th><th>Tanda Tangan</th></tr></thead><tbody>
+        {advances.map(a=><tr key={a.id}><td>{date(a.issued_at)}</td><td>{formatRupiah(number(a.amount))}</td><td>{formatRupiah(Math.max(0,number(a.amount)-number(a.remaining_amount)))}</td><td>{formatRupiah(number(a.remaining_amount))}</td><td>{number(a.remaining_amount)>0?'Aktif':'Lunas'}</td><td>{a.note||'—'}</td><td>{signMap[a.id]?.signed_at?<CashAdvanceReceiptButton cashAdvanceId={a.id} label="Sudah TTD · Lihat Bukti"/>:signMap[a.id]?.required?'Belum TTD':'Tanpa TTD'}</td></tr>)}
       </tbody></table></div>
       <h4>Riwayat Transaksi & Potongan Gaji</h4>
       <div className="table-wrap"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Nominal / Perubahan</th><th>Keterangan</th></tr></thead><tbody>

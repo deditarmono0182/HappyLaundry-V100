@@ -1,6 +1,9 @@
 import {PayrollPaymentCancellation} from '../components/PayrollPaymentCancellation'
 import {payrollSettlement} from '../lib/payrollSettlement'
 import {loadCashAdvanceRepayments,type CashAdvanceRepayment} from '../lib/cashAdvanceRepayments'
+import {loadSignStatus,type SignStatus} from '../lib/cashAdvanceSignature'
+import {CashAdvanceSignModal} from '../components/CashAdvanceSignModal'
+import {CashAdvanceReceiptButton} from '../components/CashAdvanceReceiptButton'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { CalendarRange, CheckCircle2, CreditCard, HandCoins, ReceiptText, WalletCards } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
@@ -31,6 +34,8 @@ export function MyPayrollPage(){
   const loadSequence=useRef(0)
   const [cashRepayments,setCashRepayments]=useState<CashAdvanceRepayment[]>([])
   const [repaymentError,setRepaymentError]=useState('')
+  const [signStatus,setSignStatus]=useState<Record<string,SignStatus>>({})
+  const [signTarget,setSignTarget]=useState<string|null>(null)
   const [month,setMonth]=useState(businessMonthKey())
   const [data,setData]=useState<MyPayroll|null>(null)
   const [loading,setLoading]=useState(true)
@@ -78,6 +83,7 @@ export function MyPayrollPage(){
         net_total:net,payroll_balance:payrollBalance,paid_amount:paid,remaining_pay:remaining,commission_details:details,
         cash_advance_history:(b.cash_advance_history||[]) as CashAdvanceHistory[],payment_history:(b.payment_history||[]) as PaymentHistory[]
       } as MyPayroll)
+      try{const status=await loadSignStatus();if(sequence===loadSequence.current)setSignStatus(status)}catch{if(sequence===loadSequence.current)setSignStatus({})}
       if(b.employee?.id){
         try{const payments=await loadCashAdvanceRepayments(b.employee.id);if(sequence===loadSequence.current)setCashRepayments(payments)}
         catch(e){if(sequence===loadSequence.current)setRepaymentError(e instanceof Error?e.message:String(e))}
@@ -98,6 +104,15 @@ export function MyPayrollPage(){
     return 'Belum Dibayar'
   },[data])
 
+  const signCell=(id:string,cancelled:boolean)=>{
+    const st=signStatus[id]
+    if(cancelled||!st||!st.required&&!st.signed_at)return '-'
+    if(st.signed_at)return <CashAdvanceReceiptButton cashAdvanceId={id} label="Lihat Bukti"/>
+    return <button type="button" className="sign-open" onClick={()=>setSignTarget(id)}>Tanda Tangan</button>
+  }
+  const pendingSign=Object.values(signStatus).filter(x=>x.required&&!x.signed_at)
+  const signAdvance=signTarget?(data?.cash_advance_history||[]).find(a=>a.id===signTarget):null
+  const signPrevious=signTarget?(data?.cash_advance_history||[]).filter(a=>a.id!==signTarget&&!a.cancelled_at).reduce((t,a)=>t+Number(a.remaining_amount||0),0):0
   if(profile?.role!=='employee')return <section className="panel"><b>Gaji Saya khusus akun karyawan.</b></section>
 
   return <div className="page-stack">
@@ -110,6 +125,7 @@ export function MyPayrollPage(){
       <button className="secondary-button" onClick={()=>void load()} disabled={loading}>Muat Ulang</button>
     </section>
 
+    {pendingSign.length>0&&<section className="panel sign-banner" role="status"><b>Ada {pendingSign.length} kasbon yang perlu Anda tanda tangani.</b><button type="button" className="sign-open" onClick={()=>setSignTarget(pendingSign[0].cash_advance_id)}>Tanda Tangan Sekarang</button></section>}
     {message&&<div className="error-box">{message}</div>}
     {loading&&<section className="panel">Memuat rincian gaji...</section>}
 
@@ -162,10 +178,10 @@ export function MyPayrollPage(){
       <section className="panel data-panel">
         <div className="section-title"><HandCoins size={18}/><b>Riwayat Kas Bon</b></div>
         <div className="table-wrap"><table className="payroll-commission-detail">
-          <thead><tr><th>Tanggal</th><th>Nominal</th><th>Sisa</th><th>Keterangan</th></tr></thead>
+          <thead><tr><th>Tanggal</th><th>Nominal</th><th>Sisa</th><th>Keterangan</th><th>Tanda Tangan</th></tr></thead>
           <tbody>
-            {(data.cash_advance_history||[]).map(r=><tr key={r.id} className={r.cancelled_at?'cash-advance-cancelled':''}><td>{new Date(r.issued_at).toLocaleString('id-ID')}</td><td><b>{formatRupiah(Number(r.amount||0))}</b></td><td>{r.cancelled_at?'-':formatRupiah(Number(r.remaining_amount||0))}</td><td>{r.cancelled_at?`Dibatalkan: ${r.cancel_reason||'-'}`:(r.note||'-')}</td></tr>)}
-            {(!data.cash_advance_history||data.cash_advance_history.length===0)&&<tr><td colSpan={4} className="table-empty">Belum ada kas bon.</td></tr>}
+            {(data.cash_advance_history||[]).map(r=><tr key={r.id} className={r.cancelled_at?'cash-advance-cancelled':''}><td>{new Date(r.issued_at).toLocaleString('id-ID')}</td><td><b>{formatRupiah(Number(r.amount||0))}</b></td><td>{r.cancelled_at?'-':formatRupiah(Number(r.remaining_amount||0))}</td><td>{r.cancelled_at?`Dibatalkan: ${r.cancel_reason||'-'}`:(r.note||'-')}</td><td>{signCell(r.id,!!r.cancelled_at)}</td></tr>)}
+            {(!data.cash_advance_history||data.cash_advance_history.length===0)&&<tr><td colSpan={5} className="table-empty">Belum ada kas bon.</td></tr>}
           </tbody>
         </table></div>
       </section>
@@ -192,5 +208,6 @@ export function MyPayrollPage(){
         <PayrollPaymentCancellation employee={data.employee} month={month} payments={[]} isOwner={false} onChanged={load}/>
       </section>
     </>}
+    {signAdvance&&data&&<CashAdvanceSignModal name={data.employee.full_name} cashAdvanceId={signAdvance.id} issuedAt={signAdvance.issued_at} amount={Number(signAdvance.amount||0)} previous={signPrevious} gross={Number(data.gross_total||0)} onClose={()=>setSignTarget(null)} onSigned={()=>{setSignTarget(null);void load()}}/>}
   </div>
 }
