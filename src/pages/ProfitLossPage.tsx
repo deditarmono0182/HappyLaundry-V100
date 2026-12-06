@@ -626,7 +626,7 @@ export function ProfitLossPage(){
       <button disabled={loading||!!message} className="pl-stat-button" onClick={()=>setDetail('payroll')}><StatCard icon={Users} label="Biaya Karyawan" value={loading?'—':formatRupiah(report.payroll)} caption="Gaji, tunjangan, bonus & komisi"/></button>
       <button disabled={loading||!!message} className="pl-stat-button" onClick={()=>setDetail('operating_net')}><StatCard icon={WalletCards} label="Laba Bersih Operasional" value={loading?'—':formatRupiah(report.operatingNet)} caption={`Margin ${report.operatingMargin.toFixed(1)}%`}/></button>
       <button disabled={loading||!!message} className="pl-stat-button" onClick={()=>setDetail('net_after_reserve')}><StatCard icon={PiggyBank} label="Laba Setelah Cadangan" value={loading?'—':formatRupiah(report.netAfterReserve)} caption={`Total cadangan ${formatRupiah(report.reserveTotal)}`}/></button>
-      <button disabled={loading||!!message} className="pl-stat-button" onClick={()=>setDetail('cash_surplus')}><StatCard icon={Banknote} label="Surplus Kas Operasional" value={loading?'—':formatRupiah(report.cashOperatingSurplus)} caption="Kas masuk - biaya operasional - biaya karyawan"/></button>
+      <button disabled={loading||!!message} className="pl-stat-button" onClick={()=>setDetail('cash_surplus')}><StatCard icon={Banknote} label="Surplus Kas Operasional" value={loading?'—':formatRupiah(report.cashOperatingSurplus)} caption="Laba bersih operasional berdasarkan kas masuk (kas masuk - biaya operasional - biaya karyawan)"/></button>
     </section>
 
     <section className="pl-grid">
@@ -640,9 +640,9 @@ export function ProfitLossPage(){
         <button className="pl-row pl-final-total" onClick={()=>setDetail('net_after_reserve')}><span>Laba Bersih Setelah Cadangan</span><b>{formatRupiah(report.netAfterReserve)}</b></button>
         <div className="pl-margin"><span>Margin Setelah Cadangan</span><strong>{report.marginAfterReserve.toFixed(2)}%</strong></div>
         <div className="pl-summary-divider"/>
-        <button className="pl-row" onClick={()=>setReconOpen(true)}><span>Kas Masuk <small>ketuk untuk lihat rincian</small></span><b>{formatRupiah(report.cashIn)}</b></button>
+        <button className="pl-row" onClick={()=>setReconOpen(true)}><span>Kas Masuk <small>bulan sekarang dan bulan sebelumnya • ketuk untuk rincian</small></span><b>{formatRupiah(report.cashIn)}</b></button>
         <button className="pl-row" onClick={()=>setDetail('receivable')}><span>Piutang Belum Tertagih <small>daftar nota belum lunas</small></span><b>{formatRupiah(report.receivable)}</b></button>
-        <button className="pl-row pl-cash-surplus-row" onClick={()=>setDetail('cash_surplus')}><span>Surplus Kas Operasional</span><b>{formatRupiah(report.cashOperatingSurplus)}</b></button>
+        <button className="pl-row pl-cash-surplus-row" onClick={()=>setDetail('cash_surplus')}><span>Surplus Kas Operasional <small>laba bersih operasional berdasarkan kas masuk</small></span><b>{formatRupiah(report.cashOperatingSurplus)}</b></button>
       </article>
     </section>
 
