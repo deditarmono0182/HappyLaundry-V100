@@ -1124,3 +1124,12 @@ html[data-ui="professional"] body .modal-backdrop .sign-agree input{width:20px;h
 html[data-ui="professional"] body .modal-backdrop .sign-submit{width:100%;min-height:44px;height:auto;border:1px solid var(--hl-pro-blue);border-radius:8px;background:var(--hl-pro-blue);color:#fff;font-weight:500}
 html[data-ui="professional"] body .modal-backdrop .sign-submit:disabled{opacity:.45}
 html[data-ui="professional"] body .modal-backdrop .sign-modal-body small{color:var(--hl-pro-muted)}
+
+/* V113.0.216 — Laba Rugi: tiap baris rincian berbentuk kartu yang bisa diketuk */
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row{position:relative;margin:0 0 8px;padding:12px 38px 12px 14px;border:1px solid var(--hl-pro-border);border-bottom:1px solid var(--hl-pro-border);border-radius:12px;box-shadow:0 1px 2px rgba(15,23,34,.06);transition:box-shadow .15s,transform .15s}
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row:not(.pl-grand-total):not(.pl-final-total):not(.pl-cash-surplus-row):not(.pl-reserve-total){background:var(--hl-pro-surface)}
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row::after{content:"›";position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:var(--hl-pro-muted)}
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row:hover{box-shadow:0 3px 10px rgba(15,23,34,.12)}
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row:active{transform:scale(.995)}
+html[data-ui="professional"] body .app-shell .pl-summary-card button.pl-row b{font-weight:500;white-space:nowrap}
+html[data-ui="professional"] body .app-shell .pl-summary-card .pl-summary-divider{margin:6px 0 12px}
