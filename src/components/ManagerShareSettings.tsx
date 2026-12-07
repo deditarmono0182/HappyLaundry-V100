@@ -39,6 +39,7 @@ export function ManagerShareSettings({month,employees,report,onSaved}:{month:str
    <span>{report.revenue_basis==='fully_paid_orders'?'Order lunas bulan ini':'Order masuk'} <b>{formatRupiah(Number(report.revenue))}</b></span>
    <span>Operasional <b>{formatRupiah(Number(report.operating))}</b></span>
    <span>Gaji &amp; komisi <b>{formatRupiah(Number(report.employee_cost))}</b></span>
+   {Number(report.reserve_deducted||0)>0&&<span className="manager-share-reserve">Cadangan dikurangkan <b>{formatRupiah(Number(report.reserve_deducted))}</b></span>}
    <span>Dasar laba sebelum pengelola <b>{formatRupiah(Number(report.profit_base))}</b></span>
   </div>
   {showRules&&<p>Jika dasar laba nol atau minus, hak bagi hasil nol. Pengaturan hanya untuk bulan yang dipilih; bulan berikutnya perlu diatur. Gunakan 0% untuk menonaktifkan bagian pada bulan ini. Pembayaran dicatat melalui Bayar Gaji.</p>}

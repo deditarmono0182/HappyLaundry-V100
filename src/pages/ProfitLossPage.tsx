@@ -85,6 +85,7 @@ interface ReserveSetting{
   monthly_amount:number
   revenue_percent:number
   is_active:boolean
+  reduce_manager_base?:boolean
   note:string|null
 }
 type PeriodPreset='today'|'7d'|'month'|'last_month'|'custom'
@@ -193,7 +194,7 @@ export function ProfitLossPage(){
         .eq('is_active',true)
         .order('full_name'),
       supabase.from('v113095_reserve_settings')
-        .select('reserve_type,label,method,monthly_amount,revenue_percent,is_active,note')
+        .select('reserve_type,label,method,monthly_amount,revenue_percent,is_active,reduce_manager_base,note')
         .order('reserve_type'),
       managerSharesForRange(appliedFrom,appliedTo)
     ])
@@ -399,6 +400,7 @@ export function ProfitLossPage(){
       monthly_amount:Math.max(0,Number(row.monthly_amount||0)),
       revenue_percent:Math.max(0,Number(row.revenue_percent||0)),
       is_active:Boolean(row.is_active),
+      reduce_manager_base:Boolean(row.is_active&&row.reduce_manager_base),
       note:row.note||null,
       updated_at:new Date().toISOString()
     }))
@@ -676,6 +678,10 @@ export function ProfitLossPage(){
               ?<label>Nominal / bulan<input type="number" min="0" step="1000" value={row.monthly_amount} onChange={e=>updateReserveDraft(row.reserve_type,{monthly_amount:Number(e.target.value)})}/></label>
               :<label>Persentase omzet<input type="number" min="0" max="100" step="0.1" value={row.revenue_percent} onChange={e=>updateReserveDraft(row.reserve_type,{revenue_percent:Number(e.target.value)})}/></label>}
           </div>
+          <label className="pl-reserve-manager">
+            <input type="checkbox" disabled={!row.is_active} checked={Boolean(row.is_active&&row.reduce_manager_base)} onChange={e=>updateReserveDraft(row.reserve_type,{reduce_manager_base:e.target.checked})}/>
+            <span><b>Kurangi dasar bagi hasil pengelola</b><small>Hak pengelola dihitung setelah cadangan ini. Berlaku mulai bulan pertama dicentang; bulan sebelumnya tidak dihitung ulang.</small></span>
+          </label>
         </section>)}
         <div className="modal-actions">
           <button className="secondary-button" onClick={()=>setReserveModal(false)} disabled={savingReserve}>Batal</button>

@@ -1163,3 +1163,8 @@ html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head>span{f
 html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head>svg{transition:transform .15s;transform:rotate(-90deg)}
 html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head.open>svg{transform:rotate(0)}
 html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-items{display:grid;gap:2px;padding-left:6px}
+
+/* V113.0.221 — Cadangan mengurangi dasar bagi hasil pengelola */
+html[data-ui="professional"] body .modal-backdrop .pl-reserve-manager{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:9px 10px;border-radius:8px;background:var(--hl-pro-soft);font-size:14px}
+html[data-ui="professional"] body .modal-backdrop .pl-reserve-manager small{display:block;color:var(--hl-pro-muted);font-weight:400}
+html[data-ui="professional"] body .modal-backdrop .pl-reserve-manager input{margin-top:3px}
