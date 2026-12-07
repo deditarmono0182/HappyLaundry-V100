@@ -37,6 +37,7 @@ export function PaymentsPage(){
   const [success,setSuccess]=useState('')
   const [proofs,setProofs]=useState<OnlineProof[]>([])
   const [proofBusyId,setProofBusyId]=useState<string|null>(null)
+  const [proofCustomers,setProofCustomers]=useState<Record<string,{name:string;phone:string}>>({})
 
   const load=useCallback(async()=>{
     const [ordersResult,proofResult]=await Promise.all([
@@ -47,7 +48,15 @@ export function PaymentsPage(){
     if(error)setMessage(error.message)
     else{
       setRows((((ordersResult.data as OrderRow[])||[]).filter(r=>Number(r.paid_amount)<Number(r.total))))
-      setProofs((proofResult.data as OnlineProof[])||[])
+      const proofList=(proofResult.data as OnlineProof[])||[]
+      setProofs(proofList)
+      const ids=proofList.map(p=>p.order_id).filter(Boolean)
+      if(ids.length){
+        const {data:custRows}=await supabase.from('v100_orders_view').select('id,customer_name,customer_phone').in('id',ids)
+        const map:Record<string,{name:string;phone:string}>={}
+        ;((custRows as {id:string;customer_name:string|null;customer_phone:string|null}[])||[]).forEach(c=>{map[c.id]={name:c.customer_name||'',phone:c.customer_phone||''}})
+        setProofCustomers(map)
+      }else setProofCustomers({})
     }
   },[])
   useEffect(()=>{void load()},[load])
@@ -135,9 +144,10 @@ export function PaymentsPage(){
 
   const confirmProof=async(proof:OnlineProof,completeOrder=false)=>{
     const order=rows.find(row=>row.id===proof.order_id)
+    const custName=proofCustomers[proof.order_id]?.name||order?.customer_name||''
     const confirmation=completeOrder
-      ? `${proof.order_no}\nKonfirmasi pembayaran ${formatIDR(Number(proof.amount))} sebagai LUNAS dan barang SUDAH DIAMBIL? Order akan menjadi Selesai.`
-      : `${proof.order_no}\nKonfirmasi pembayaran ${formatIDR(Number(proof.amount))} sebagai LUNAS? Status proses laundry TIDAK akan berubah.`
+      ? `${proof.order_no}${custName?` - ${custName}`:''}\nKonfirmasi pembayaran ${formatIDR(Number(proof.amount))} sebagai LUNAS dan barang SUDAH DIAMBIL? Order akan menjadi Selesai.`
+      : `${proof.order_no}${custName?` - ${custName}`:''}\nKonfirmasi pembayaran ${formatIDR(Number(proof.amount))} sebagai LUNAS? Status proses laundry TIDAK akan berubah.`
 
     if(!window.confirm(confirmation))return
 
@@ -186,7 +196,7 @@ export function PaymentsPage(){
         : <div className="online-proof-list">{proofs.map(proof=><article className="online-proof-card" key={proof.id}>
             <div className="online-proof-main">
               <Image size={20}/>
-              <span><b>{proof.order_no}</b><small>{proof.method==='qris'?'QRIS':'Transfer Bank'} • {new Date(proof.submitted_at).toLocaleString('id-ID')}</small></span>
+              <span><b>{proof.order_no}</b>{(proofCustomers[proof.order_id]?.name||rows.find(r=>r.id===proof.order_id)?.customer_name)&&<em className="online-proof-customer">{proofCustomers[proof.order_id]?.name||rows.find(r=>r.id===proof.order_id)?.customer_name}{(proofCustomers[proof.order_id]?.phone||rows.find(r=>r.id===proof.order_id)?.customer_phone)?` • ${proofCustomers[proof.order_id]?.phone||rows.find(r=>r.id===proof.order_id)?.customer_phone}`:''}</em>}<small>{proof.method==='qris'?'QRIS':'Transfer Bank'} • {new Date(proof.submitted_at).toLocaleString('id-ID')}</small></span>
               <strong>{formatIDR(Number(proof.amount))}</strong>
             </div>
             <div className="online-proof-actions">

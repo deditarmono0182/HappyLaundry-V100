@@ -1136,3 +1136,7 @@ html[data-ui="professional"] body .app-shell .pl-summary-card .pl-summary-divide
 
 /* V113.0.217 — Kas Harian: label baris pengeluaran */
 html[data-ui="professional"] body .app-shell .cash-source-badge{display:inline-block;margin-left:8px;padding:1px 8px;border:1px solid var(--hl-pro-blue);border-radius:999px;color:var(--hl-pro-blue);font-size:11.5px;font-weight:500;white-space:nowrap}
+
+/* V113.0.218 — Konfirmasi pembayaran online: nama pelanggan */
+html[data-ui="professional"] body .app-shell .online-proof-main span .online-proof-customer{font-style:normal;font-size:13px;font-weight:500;color:var(--hl-pro-text)}
+html[data-ui="professional"] body .app-shell .online-proof-main span small{font-size:12px}
