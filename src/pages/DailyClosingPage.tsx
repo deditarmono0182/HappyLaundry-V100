@@ -34,13 +34,13 @@ export function DailyClosingPage(){
   <section className="closing-grid">
    <article className="panel closing-recap-card"><header><ReceiptText size={20}/><div><b>Rekap Hari Ini</b><small>Angka diambil otomatis dari transaksi aplikasi.</small></div></header>
     <div className="closing-recap-row"><span>Pembayaran Tunai</span><b>{formatIDR(Number(summary?.payment_cash||0))}</b></div>
-    {Number(summary?.cash_advance_repaid||0)!==0&&<div className="closing-recap-row"><span>Pembayaran Kasbon Tunai (masuk)</span><b>+ {formatIDR(Number(summary?.cash_advance_repaid||0))}</b></div>}
+    <div className="closing-recap-row"><span>Pembayaran Kasbon Tunai (masuk)</span><b>+ {formatIDR(Number(summary?.cash_advance_repaid||0))}</b></div>
     <div className="closing-recap-row"><span>Pengeluaran Tunai</span><b>- {formatIDR(Number(summary?.cash_expense||0))}</b></div>
-    {Number(summary?.cash_advance_given||0)!==0&&<div className="closing-recap-row"><span>Kasbon Diberikan (tunai)</span><b>- {formatIDR(Number(summary?.cash_advance_given||0))}</b></div>}
+    <div className="closing-recap-row"><span>Kasbon Diberikan (tunai)</span><b>- {formatIDR(Number(summary?.cash_advance_given||0))}</b></div>
     <div className="closing-recap-row closing-expected"><span>Kas Seharusnya</span><strong>{formatIDR(Number(summary?.expected_cash||0))}</strong></div>
     <div className="closing-recap-row"><span>Total Pengeluaran</span><b>{formatIDR(Number(summary?.total_expense||0))}</b></div>
     <div className="closing-recap-row"><span>Piutang Aktif</span><b>{formatIDR(Number(summary?.receivable||0))} ({Number(summary?.receivable_count||0)} order)</b></div>
-    <small className="closing-help">Kas seharusnya = pembayaran order tunai − pengeluaran yang dibayar tunai. QRIS/Transfer tidak dihitung sebagai uang fisik di laci.</small>
+    <small className="closing-help">Kas seharusnya = pembayaran order tunai + pembayaran kasbon tunai − pengeluaran tunai − kasbon diberikan tunai. QRIS/Transfer tidak dihitung sebagai uang fisik di laci.</small>
    </article>
    <form className="panel closing-form-card" onSubmit={submit}><header><CheckCircle2 size={20}/><div><b>{existing?'Closing Terkunci':'Tutup Kas'}</b><small>{existing?'Snapshot hari ini sudah tersimpan.':'Masukkan uang tunai fisik yang benar-benar ada.'}</small></div></header>
     <label>Kas Aktual<input type="number" min="0" step="1" value={existing?existing.actual_cash:actualCash} onChange={e=>setActualCash(e.target.value)} disabled={!!existing} required/></label>
