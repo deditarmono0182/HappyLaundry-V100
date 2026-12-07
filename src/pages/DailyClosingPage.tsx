@@ -5,7 +5,7 @@ import { StatCard } from '../components/StatCard'
 import { formatIDR } from '../lib/format'
 import { supabase } from '../lib/supabase'
 
-interface ClosingSummary{closing_date:string;payment_cash:number;payment_qris:number;payment_transfer:number;payment_other:number;total_income:number;cash_expense:number;total_expense:number;receivable:number;receivable_count:number;expected_cash:number}
+interface ClosingSummary{closing_date:string;payment_cash:number;payment_qris:number;payment_transfer:number;payment_other:number;total_income:number;cash_expense:number;total_expense:number;receivable:number;receivable_count:number;expected_cash:number;cash_advance_given?:number;cash_advance_repaid?:number}
 interface ClosingRow extends ClosingSummary{id:string;actual_cash:number;cash_difference:number;note:string|null;closed_by_name:string;closed_at:string}
 const localDate=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta'}).format(new Date())
 
@@ -34,7 +34,9 @@ export function DailyClosingPage(){
   <section className="closing-grid">
    <article className="panel closing-recap-card"><header><ReceiptText size={20}/><div><b>Rekap Hari Ini</b><small>Angka diambil otomatis dari transaksi aplikasi.</small></div></header>
     <div className="closing-recap-row"><span>Pembayaran Tunai</span><b>{formatIDR(Number(summary?.payment_cash||0))}</b></div>
+    {Number(summary?.cash_advance_repaid||0)!==0&&<div className="closing-recap-row"><span>Pembayaran Kasbon Tunai (masuk)</span><b>+ {formatIDR(Number(summary?.cash_advance_repaid||0))}</b></div>}
     <div className="closing-recap-row"><span>Pengeluaran Tunai</span><b>- {formatIDR(Number(summary?.cash_expense||0))}</b></div>
+    {Number(summary?.cash_advance_given||0)!==0&&<div className="closing-recap-row"><span>Kasbon Diberikan (tunai)</span><b>- {formatIDR(Number(summary?.cash_advance_given||0))}</b></div>}
     <div className="closing-recap-row closing-expected"><span>Kas Seharusnya</span><strong>{formatIDR(Number(summary?.expected_cash||0))}</strong></div>
     <div className="closing-recap-row"><span>Total Pengeluaran</span><b>{formatIDR(Number(summary?.total_expense||0))}</b></div>
     <div className="closing-recap-row"><span>Piutang Aktif</span><b>{formatIDR(Number(summary?.receivable||0))} ({Number(summary?.receivable_count||0)} order)</b></div>

@@ -18,6 +18,7 @@ interface CashRow {
   amount: number
   method: PaymentMethod
   created_at: string
+  source?: 'expense'
 }
 
 const methodLabels: Record<PaymentMethod,string> = {
@@ -27,9 +28,11 @@ const methodLabels: Record<PaymentMethod,string> = {
 const localDate=()=>businessDateKey()
 const shiftDate=(date:string,days:number)=>addBusinessDays(date,days)
 const monthStart=(date:string)=>`${date.slice(0,7)}-01`
+const rowTime=(r:CashRow)=>r.source==='expense'?new Date(r.created_at).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta',day:'2-digit',month:'short',year:'numeric'}):businessDateTimeLabel(r.created_at)
 
 export function CashPage(){
-  const [rows,setRows]=useState<CashRow[]>([])
+  const [cashRows,setCashRows]=useState<CashRow[]>([])
+  const [expenseRows,setExpenseRows]=useState<CashRow[]>([])
   const [loading,setLoading]=useState(true)
   const [query,setQuery]=useState('')
   const [message,setMessage]=useState('')
@@ -44,11 +47,25 @@ export function CashPage(){
     setLoading(true)
     const {data,error}=await supabase.from('v100_cash_transactions').select('*').order('created_at',{ascending:false})
     if(error)setMessage(error.message)
-    else setRows((data as CashRow[])||[])
+    else setCashRows((data as CashRow[])||[])
+    // Pengeluaran dari Keuangan ditampilkan juga (hanya baca, tidak digandakan ke tabel kas).
+    const expenses:CashRow[]=[]
+    for(let offset=0;;offset+=1000){
+      const result=await supabase.from('v106_expenses_view').select('id,expense_date,category_name,amount,payment_method,description,reference').order('expense_date',{ascending:false}).order('id',{ascending:true}).range(offset,offset+999)
+      if(result.error)break
+      const page=(result.data||[]) as {id:string;expense_date:string;category_name:string|null;amount:number;payment_method:string|null;description:string|null;reference:string|null}[]
+      for(const e of page){
+        const m=String(e.payment_method||'cash').toLowerCase()
+        expenses.push({id:`expense:${e.id}`,kind:'expense',category:e.category_name||'Pengeluaran',description:e.description||e.reference||'-',amount:Number(e.amount||0),method:(m==='cash'||m==='qris'||m==='transfer'?m:'other') as PaymentMethod,created_at:`${e.expense_date}T12:00:00+07:00`,source:'expense'})
+      }
+      if(page.length<1000)break
+    }
+    setExpenseRows(expenses)
     setLoading(false)
   },[])
 
   useEffect(()=>{void load()},[load])
+  const rows=useMemo(()=>[...cashRows,...expenseRows].sort((a,b)=>b.created_at.localeCompare(a.created_at)),[cashRows,expenseRows])
 
   const setQuickPeriod=(value:'today'|'7days'|'month'|'custom')=>{
     setPeriod(value)
@@ -79,7 +96,7 @@ export function CashPage(){
       subtitle:`Periode ${from} s/d ${to}`,
       headers:['Tanggal/Waktu','Jenis','Kategori','Keterangan','Metode','Nominal'],
       rows:periodRows.map(r=>[
-        businessDateTimeLabel(r.created_at),
+        rowTime(r),
         r.kind==='income'?'Masuk':'Keluar',
         r.category,
         r.description,
@@ -123,7 +140,7 @@ export function CashPage(){
 
     <section className="stats-grid compact-stats">
       <article className="stat-card"><div className="stat-icon"><ArrowDownCircle size={22}/></div><div><span>Kas Masuk Periode</span><strong>{formatIDR(income)}</strong><small>Pemasukan tercatat</small></div></article>
-      <article className="stat-card"><div className="stat-icon"><ArrowUpCircle size={22}/></div><div><span>Kas Keluar Periode</span><strong>{formatIDR(expense)}</strong><small>Pengeluaran tercatat</small></div></article>
+      <article className="stat-card"><div className="stat-icon"><ArrowUpCircle size={22}/></div><div><span>Kas Keluar Periode</span><strong>{formatIDR(expense)}</strong><small>Pengeluaran + kasbon tercatat</small></div></article>
       <article className="stat-card"><div className="stat-icon"><WalletCards size={22}/></div><div><span>Saldo Periode</span><strong>{formatIDR(income-expense)}</strong><small>Masuk dikurangi keluar</small></div></article>
     </section>
     <section className="panel data-panel">
@@ -132,7 +149,7 @@ export function CashPage(){
       <div className="table-wrap"><table><thead><tr><th>Jenis</th><th>Kategori</th><th>Keterangan</th><th>Metode</th><th>Nominal</th><th>Waktu</th></tr></thead><tbody>
         {loading&&<tr><td colSpan={6} className="table-empty">Memuat kas...</td></tr>}
         {!loading&&filtered.length===0&&<tr><td colSpan={6} className="table-empty"><Banknote size={30}/>Belum ada transaksi kas.</td></tr>}
-        {filtered.map(r=><tr key={r.id}><td><span className={`badge cash-${r.kind}`}>{r.kind==='income'?'Masuk':'Keluar'}</span></td><td><b>{r.category}</b></td><td>{r.description}</td><td>{methodLabels[r.method]}</td><td><b className={r.kind==='income'?'money-in':'money-out'}>{r.kind==='income'?'+':'-'}{formatIDR(Number(r.amount))}</b></td><td>{businessDateTimeLabel(r.created_at)}</td></tr>)}
+        {filtered.map(r=><tr key={r.id}><td><span className={`badge cash-${r.kind}`}>{r.kind==='income'?'Masuk':'Keluar'}</span></td><td><b>{r.category}</b>{r.source==='expense'&&<span className="cash-source-badge">Pengeluaran</span>}</td><td>{r.description}</td><td>{methodLabels[r.method]}</td><td><b className={r.kind==='income'?'money-in':'money-out'}>{r.kind==='income'?'+':'-'}{formatIDR(Number(r.amount))}</b></td><td>{rowTime(r)}</td></tr>)}
       </tbody></table></div>
     </section>
     {open&&<Modal title="Transaksi Kas Baru" onClose={()=>setOpen(false)}><form className="modal-form" onSubmit={submit}>
