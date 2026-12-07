@@ -129,8 +129,8 @@ export function FinancePage(){
   const [cashAdvanceSummaryError,setCashAdvanceSummaryError]=useState('')
   const [requestParams,setRequestParams]=useSearchParams()
   const requestedTab=requestParams.get('kasbon_requests')
-  const [requestTab,setRequestTab]=useState<CashAdvanceRequestTab|null>(()=>requestedTab==='addition'||requestedTab==='correction'?requestedTab:null)
-  useEffect(()=>{if(requestedTab==='addition'||requestedTab==='correction')setRequestTab(requestedTab)},[requestedTab,requestParams.get('request_id')])
+  const [requestTab,setRequestTab]=useState<CashAdvanceRequestTab|null>(()=>requestedTab==='addition'||requestedTab==='correction'||requestedTab==='cancel'?requestedTab:null)
+  useEffect(()=>{if(requestedTab==='addition'||requestedTab==='correction'||requestedTab==='cancel')setRequestTab(requestedTab)},[requestedTab,requestParams.get('request_id')])
   const [requestRevision,setRequestRevision]=useState(0)
   const [additionDraft,setAdditionDraft]=useState<AdditionDraft|null>(null)
   const [additionNotice,setAdditionNotice]=useState('')
@@ -604,6 +604,7 @@ export function FinancePage(){
           <button type="button" className="secondary-button" onClick={()=>navigate('/finance/cash-advances')}>Laporan Seluruh Karyawan</button>
           <button type="button" className="secondary-button" aria-controls="finance-cash-advance-requests" aria-expanded={requestTab==='addition'} onClick={()=>setRequestTab('addition')}>Pengajuan Tambahan Kasbon</button>
           <button type="button" className="secondary-button" aria-controls="finance-cash-advance-requests" aria-expanded={requestTab==='correction'} onClick={()=>setRequestTab('correction')}>Pengajuan Koreksi Kasbon</button>
+          <button type="button" className="secondary-button" aria-controls="finance-cash-advance-requests" aria-expanded={requestTab==='cancel'} onClick={()=>setRequestTab('cancel')}>Pengajuan Batal Kasbon</button>
           <button type="button" className="secondary-button" onClick={openCashAdvanceInput}><HandCoins size={16}/>Input Kas Bon</button>
       </div>
       {additionNotice&&<div className="success-box" role="status">{additionNotice} Lihat statusnya melalui Pengajuan Tambahan Kasbon di halaman ini.</div>}

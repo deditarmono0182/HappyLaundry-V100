@@ -10,9 +10,9 @@ import {formatRupiah} from '../lib/format'
 import {businessDateTimeLabel} from '../lib/businessTime'
 import {Modal} from './Modal'
 
-type Notice={key:string;kind:'addition'|'correction'|'deletion';request_id:string;employee_name:string;amount:number;requester_name:string;status:'pending'|'approved'|'rejected'|'stale';time:string;review_note:string|null}
+type Notice={key:string;kind:'addition'|'correction'|'cancel'|'deletion';request_id:string;employee_name:string;amount:number;requester_name:string;status:'pending'|'approved'|'rejected'|'stale';time:string;review_note:string|null}
 const labels={pending:'Menunggu persetujuan Owner',approved:'Disetujui',rejected:'Ditolak',stale:'Perlu diajukan ulang'}
-const titles={addition:'Tambahan Kasbon',correction:'Koreksi Kasbon',deletion:'Permintaan Penghapusan'}
+const titles={addition:'Tambahan Kasbon',correction:'Koreksi Kasbon',cancel:'Batal Kasbon',deletion:'Permintaan Penghapusan'}
 const identity=(n:Notice)=>n.key+':'+n.status
 function readSeen(key:string):string[]{try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(x=>typeof x==='string'):[]}catch{return []}}
 export function CashAdvanceNotifications(){
@@ -83,7 +83,7 @@ export function CashAdvanceNotifications(){
     <small>Aktifkan ikon suara untuk nada saat ada pemberitahuan baru selama aplikasi terbuka. Membaca pemberitahuan tidak menyetujui permintaan.</small>
     {current.error&&<div className="error-box" role="alert">{current.error}</div>}
     {!current.error&&current.rows.length===0&&<p>Belum ada pemberitahuan.</p>}
-    {current.rows.map(n=>{const isNew=!readKeys.includes(identity(n)),Icon=n.kind==='addition'?HandCoins:n.kind==='correction'?FilePenLine:ShieldAlert;return <button type="button" className={`cash-notice-item ${isNew?'notice-unread':''}`} key={identity(n)} disabled={busy} onClick={()=>void show(n)}>
+    {current.rows.map(n=>{const isNew=!readKeys.includes(identity(n)),Icon=n.kind==='addition'?HandCoins:n.kind==='correction'||n.kind==='cancel'?FilePenLine:ShieldAlert;return <button type="button" className={`cash-notice-item ${isNew?'notice-unread':''}`} key={identity(n)} disabled={busy} onClick={()=>void show(n)}>
      <span className="notice-kind"><Icon size={18}/>{titles[n.kind]}{isNew&&<span className="badge">Baru</span>}</span>
      <span>{n.employee_name}</span><span>{labels[n.status]}{n.kind!=='deletion'&&` • ${formatRupiah(Number(n.amount))}`}</span>
      <small>{n.requester_name} • {businessDateTimeLabel(n.time)}</small>{n.review_note&&<small>{n.review_note}</small>}

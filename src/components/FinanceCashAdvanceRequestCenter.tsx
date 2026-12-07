@@ -1,10 +1,11 @@
 import {useCallback,useEffect,useRef,useState} from 'react'
 import {CashAdvanceAdditionRequests} from './CashAdvanceAdditionRequests'
 import {CashAdvanceCorrectionRequests} from './CashAdvanceCorrectionRequests'
+import {CashAdvanceCancelRequests} from './CashAdvanceCancelRequests'
 import {supabase} from '../lib/supabase'
 
 type Source={employees:{id:string;name:string}[];advances:{id:string;employee_id:string;amount:number;remaining_amount:number;note:string|null;issued_at:string;cancelled_at:string|null}[]}
-export type CashAdvanceRequestTab='addition'|'correction'
+export type CashAdvanceRequestTab='addition'|'correction'|'cancel'
 
 // Both account types use the same request records as the full report.
 // Only the existing Owner review controls can approve or reject a request.
@@ -20,13 +21,14 @@ export function FinanceCashAdvanceRequestCenter({tab,isOwner,onChanged,onClose,s
   }catch(e){if(seq===sequence.current){setData(null);setError(e instanceof Error?e.message:String(e))}}
   finally{if(seq===sequence.current&&!silent)setLoading(false)}
  },[])
- useEffect(()=>{if(tab==='correction')void load();return()=>{++sequence.current}},[tab,load])
+ useEffect(()=>{if(tab==='correction'||tab==='cancel')void load();return()=>{++sequence.current}},[tab,load])
  return <div id="finance-cash-advance-requests" style={{marginBottom:16}}>
   <div className="form-actions"><button type="button" className="secondary-button" onClick={onClose}>Tutup Pengajuan</button></div>
   {tab==='addition'?<CashAdvanceAdditionRequests employeeId={null} isOwner={isOwner} initialShowAll={showHistory} focusRequestId={focusRequestId} onChanged={onChanged}/>:<>
    {loading&&<p role="status">Memuat catatan kasbon...</p>}
    {error&&<div role="alert" className="error-box">Daftar kasbon belum dapat dimuat. {error}. <button type="button" className="secondary-button" onClick={()=>void load()}>Coba Lagi</button></div>}
-   {!loading&&data&&<CashAdvanceCorrectionRequests loans={data.advances} employees={data.employees} employeeId={null} isOwner={isOwner} initialShowAll={showHistory} focusRequestId={focusRequestId} onChanged={async()=>{await onChanged();await load(true)}}/>}
+   {!loading&&data&&tab==='cancel'&&<CashAdvanceCancelRequests loans={data.advances} employees={data.employees} isOwner={isOwner} initialShowAll={showHistory} focusRequestId={focusRequestId} onChanged={async()=>{await onChanged();await load(true)}}/>}
+   {!loading&&data&&tab==='correction'&&<CashAdvanceCorrectionRequests loans={data.advances} employees={data.employees} employeeId={null} isOwner={isOwner} initialShowAll={showHistory} focusRequestId={focusRequestId} onChanged={async()=>{await onChanged();await load(true)}}/>}
   </>}
  </div>
 }
