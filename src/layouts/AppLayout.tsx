@@ -2,7 +2,7 @@ import {CashAdvanceNotifications} from '../components/CashAdvanceNotifications'
 import {attendanceError,attendanceEventAction,loadAttendanceState,recordEmployeeAttendance} from '../lib/attendance'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, ShoppingBag, Users, WashingMachine, Package, Truck, WalletCards,
-  CreditCard, Settings, LogOut, Menu, X, Sparkles, Calculator, BarChart3, DatabaseBackup, QrCode, CircleDollarSign, AlertTriangle, CalendarCheck2, ScanLine, Target, ShieldAlert } from 'lucide-react'
+  CreditCard, Settings, LogOut, Menu, X, Sparkles, Calculator, BarChart3, DatabaseBackup, QrCode, CircleDollarSign, AlertTriangle, CalendarCheck2, ScanLine, Target, ShieldAlert, ChevronDown } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useAuth } from '../lib/auth'
 import { canAccess, type PermissionKey } from '../lib/permissions'
@@ -41,12 +41,26 @@ const items: Array<{ to: string; label: string; icon: typeof LayoutDashboard; ro
   { to: '/settings', label: 'Pengaturan', icon: Settings, permission: 'settings' }
 ]
 
+// Pengelompokan menu samping. Hanya tata letak; hak akses tetap dari daftar items di atas.
+const navGroups:Array<{key:string;label:string;routes:string[]}>=[
+  {key:'order',label:'Kasir & Order',routes:['/cashier','/orders','/qr-scan','/production','/customers']},
+  {key:'masuk',label:'Uang Masuk',routes:['/payments','/receivables']},
+  {key:'kas',label:'Kas & Closing',routes:['/cash','/daily-closing']},
+  {key:'laporan',label:'Keuangan & Laporan',routes:['/finance-reports','/finance','/profit-target','/reports','/profit-loss']},
+  {key:'gaji',label:'Absensi & Gaji',routes:['/attendance','/payroll','/my-payroll']},
+  {key:'master',label:'Data Master',routes:['/services','/inventory','/suppliers']},
+  {key:'sistem',label:'Sistem',routes:['/delete-approvals','/backup','/settings']}
+]
+const NAV_OPEN_KEY='happylaundry-nav-open'
+function readNavOpen():string[]{try{const v=JSON.parse(localStorage.getItem(NAV_OPEN_KEY)||'[]');return Array.isArray(v)?v.filter(x=>typeof x==='string'):[]}catch{return []}}
+
 export function AppLayout() {
   const navigate=useNavigate()
   const location=useLocation()
   const [open,setOpen]=useState(false)
   const [online,setOnline]=useState(navigator.onLine)
   const [pendingDeletes,setPendingDeletes]=useState(0)
+  const [navOpen,setNavOpen]=useState<string[]>(readNavOpen)
   const [showDeleteToast,setShowDeleteToast]=useState(false)
   const [attendanceGate,setAttendanceGate]=useState<{attendance_required:boolean;attended_today:boolean;checked_out:boolean;within_work_hours:boolean;logout_at:string|null;work_start:string;work_end:string}|null>(null)
   const [attendanceNotice,setAttendanceNotice]=useState('')
@@ -415,16 +429,41 @@ export function AppLayout() {
           <button className="icon-button drawer-close-button" onClick={() => setOpen(false)} aria-label="Tutup menu"><X size={20} /></button>
         </div>
         <nav>
-          {visibleItems.map(({ to, label, icon: Icon }) => (
-            <NavLink key={to} to={to} onClick={() => setOpen(false)}>
-              <Icon size={19}/>
-              <span>{label}</span>
-              {to==='/delete-approvals'&&pendingDeletes>0&&
-                <b className="delete-approval-nav-badge" aria-label={`${pendingDeletes} permintaan hapus menunggu`}>
-                  {pendingDeletes>99?'99+':pendingDeletes}
-                </b>}
-            </NavLink>
-          ))}
+          {(()=>{
+            const renderLink=({ to, label, icon: Icon }:typeof items[number])=>(
+              <NavLink key={to} to={to} onClick={() => setOpen(false)}>
+                <Icon size={19}/>
+                <span>{label}</span>
+                {to==='/delete-approvals'&&pendingDeletes>0&&
+                  <b className="delete-approval-nav-badge" aria-label={`${pendingDeletes} permintaan hapus menunggu`}>
+                    {pendingDeletes>99?'99+':pendingDeletes}
+                  </b>}
+              </NavLink>
+            )
+            const grouped=new Set(navGroups.flatMap(g=>g.routes))
+            const path=location.pathname
+            const nodes:JSX.Element[]=visibleItems.filter(i=>!grouped.has(i.to)).map(renderLink)
+            navGroups.forEach(g=>{
+              const list=visibleItems.filter(i=>g.routes.includes(i.to))
+              if(list.length===0)return
+              if(list.length===1){nodes.push(renderLink(list[0]));return}
+              const hasActive=list.some(i=>i.to==='/'?path==='/':path===i.to||path.startsWith(i.to+'/'))
+              const expanded=hasActive||navOpen.includes(g.key)
+              const badge=g.key==='sistem'&&pendingDeletes>0
+              nodes.push(<div className="nav-group" key={'group:'+g.key}>
+                <button type="button" className={`nav-group-head ${expanded?'open':''}`} aria-expanded={expanded} onClick={()=>{
+                  const next=navOpen.includes(g.key)?navOpen.filter(k=>k!==g.key):[...navOpen,g.key]
+                  setNavOpen(next);try{localStorage.setItem(NAV_OPEN_KEY,JSON.stringify(next))}catch{}
+                }}>
+                  <span>{g.label}</span>
+                  {badge&&!expanded&&<b className="delete-approval-nav-badge" aria-label={`${pendingDeletes} permintaan hapus menunggu`}>{pendingDeletes>99?'99+':pendingDeletes}</b>}
+                  <ChevronDown size={16}/>
+                </button>
+                {expanded&&<div className="nav-group-items">{list.map(renderLink)}</div>}
+              </div>)
+            })
+            return nodes
+          })()}
         </nav>
         <div className="sidebar-footer">
           <div className="account"><b>{profile?.full_name || 'Pengguna'}</b><span>{role.toUpperCase()}</span></div>

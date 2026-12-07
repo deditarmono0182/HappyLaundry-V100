@@ -1154,3 +1154,12 @@ html[data-ui="professional"] body .modal-backdrop .pm-choices{display:flex;gap:6
 html[data-ui="professional"] body .modal-backdrop .pm-choice{border:1px solid var(--hl-pro-border);border-radius:999px;padding:7px 14px;background:var(--hl-pro-surface);color:var(--hl-pro-text);font-weight:500;cursor:pointer}
 html[data-ui="professional"] body .modal-backdrop .pm-choice.active{border-color:var(--hl-pro-blue);color:var(--hl-pro-blue)}
 html[data-theme="dark"] .pm-tag,html[data-theme="dark"] .pm-warn{background:#3a2e12!important;color:#f0b450!important}
+
+/* V113.0.220 — Menu samping berkelompok */
+html[data-ui="professional"] body .app-shell .sidebar nav .nav-group{display:grid;gap:2px}
+html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head{display:flex;align-items:center;gap:8px;width:100%;margin:6px 0 0;padding:8px 14px;border:0;border-radius:10px;background:transparent;color:#e2edf5;opacity:.78;font:inherit;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;text-align:left}
+html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head:hover{opacity:1;background:rgba(255,255,255,.08)}
+html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head>span{flex:1}
+html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head>svg{transition:transform .15s;transform:rotate(-90deg)}
+html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-head.open>svg{transform:rotate(0)}
+html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-items{display:grid;gap:2px;padding-left:6px}
