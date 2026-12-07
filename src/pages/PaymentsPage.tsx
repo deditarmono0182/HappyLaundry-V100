@@ -2,6 +2,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, CircleDollarSign, CreditCard, Eye, Image, PackageCheck, Search, WalletCards, XCircle } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Modal } from '../components/Modal'
+import { PaymentMethodChange } from '../components/PaymentMethodChange'
 import { PageHeader } from '../components/PageHeader'
 import { formatIDR } from '../lib/format'
 import { paymentLabels } from '../lib/order'
@@ -243,6 +244,7 @@ export function PaymentsPage(){
       </td></tr>)}
       </tbody></table></div>
     </section>
+    <PaymentMethodChange/>
     {selected&&<Modal title={`Pembayaran ${selected.order_no}`} onClose={()=>setSelected(null)}>
       <form className="modal-form" onSubmit={submit}>
         <div className="payment-summary">

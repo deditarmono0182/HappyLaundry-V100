@@ -10,9 +10,9 @@ import {formatRupiah} from '../lib/format'
 import {businessDateTimeLabel} from '../lib/businessTime'
 import {Modal} from './Modal'
 
-type Notice={key:string;kind:'addition'|'correction'|'cancel'|'deletion';request_id:string;employee_name:string;amount:number;requester_name:string;status:'pending'|'approved'|'rejected'|'stale';time:string;review_note:string|null}
+type Notice={key:string;kind:'addition'|'correction'|'cancel'|'deletion'|'method';request_id:string;employee_name:string;amount:number;requester_name:string;status:'pending'|'approved'|'rejected'|'stale';time:string;review_note:string|null}
 const labels={pending:'Menunggu persetujuan Owner',approved:'Disetujui',rejected:'Ditolak',stale:'Perlu diajukan ulang'}
-const titles={addition:'Tambahan Kasbon',correction:'Koreksi Kasbon',cancel:'Batal Kasbon',deletion:'Permintaan Penghapusan'}
+const titles={addition:'Tambahan Kasbon',correction:'Koreksi Kasbon',cancel:'Batal Kasbon',deletion:'Permintaan Penghapusan',method:'Ubah Metode Bayar'}
 const identity=(n:Notice)=>n.key+':'+n.status
 function readSeen(key:string):string[]{try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(x=>typeof x==='string'):[]}catch{return []}}
 export function CashAdvanceNotifications(){
@@ -42,7 +42,13 @@ export function CashAdvanceNotifications(){
    if(error)throw new Error('Pemberitahuan penghapusan: '+error.message)
    return (data||[]).map(row=>({key:'deletion:'+row.id,kind:'deletion',request_id:row.id,employee_name:row.entity_label,amount:0,requester_name:row.requested_by_name||'Karyawan',status:'pending',time:row.requested_at,review_note:row.reason}))
   }
-  const results=await Promise.allSettled([cash(),deletion()])
+  const method=async():Promise<Notice[]>=>{
+   const {data,error}=await supabase.from('v113178_payment_method_requests').select('id,order_no,amount,old_method,new_method,status,requester_name,requested_at,reviewed_at,review_note').order('requested_at',{ascending:false}).limit(30)
+   if(error)return []
+   const names:Record<string,string>={cash:'Tunai',qris:'QRIS',transfer:'Transfer',other:'Lainnya'}
+   return (data||[]).filter(row=>owner?row.status==='pending':row.status!=='pending').map(row=>({key:'method:'+row.id+':'+row.status,kind:'method' as const,request_id:row.id,employee_name:`${row.order_no}: ${names[row.old_method]||row.old_method} → ${names[row.new_method]||row.new_method}`,amount:Number(row.amount),requester_name:row.requester_name,status:row.status,time:row.reviewed_at||row.requested_at,review_note:row.review_note}))
+  }
+  const results=await Promise.allSettled([cash(),deletion(),method()])
   if(seq!==sequence.current)return
   const rows=results.flatMap(r=>r.status==='fulfilled'?r.value:[]).sort((a,b)=>new Date(b.time).getTime()-new Date(a.time).getTime())
   const error=results.flatMap(r=>r.status==='rejected'?[r.reason instanceof Error?r.reason.message:String(r.reason)]:[]).join(' ')
@@ -64,12 +70,12 @@ export function CashAdvanceNotifications(){
   if(busy)return
   setBusy(true)
   try{
-   if(n.kind!=='deletion'&&n.status!=='pending'){
+   if(n.kind!=='deletion'&&n.kind!=='method'&&n.status!=='pending'){
     const {error}=await supabase.rpc('v113169_read_cash_advance_notice',{p_key:n.key})
     if(error)throw new Error(error.message)
    }
    markRead([identity(n)]);setOpen(false)
-   navigate(n.kind==='deletion'?`/delete-approvals?request_id=${encodeURIComponent(n.request_id)}`:`/finance?kasbon_requests=${n.kind}&kasbon_history=${n.status==='pending'?'0':'1'}&request_id=${encodeURIComponent(n.request_id)}#finance-cash-advance-requests`)
+   navigate(n.kind==='method'?'/payments':n.kind==='deletion'?`/delete-approvals?request_id=${encodeURIComponent(n.request_id)}`:`/finance?kasbon_requests=${n.kind}&kasbon_history=${n.status==='pending'?'0':'1'}&request_id=${encodeURIComponent(n.request_id)}#finance-cash-advance-requests`)
    void load()
   }catch(e){setState(p=>({...p,error:e instanceof Error?e.message:String(e)}))}
   finally{setBusy(false)}
