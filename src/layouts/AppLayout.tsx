@@ -3,7 +3,7 @@ import {attendanceError,attendanceEventAction,loadAttendanceState,recordEmployee
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { LayoutDashboard, ShoppingBag, Users, WashingMachine, Package, Truck, WalletCards,
   CreditCard, Settings, LogOut, Menu, X, Sparkles, Calculator, BarChart3, DatabaseBackup, QrCode, CircleDollarSign, AlertTriangle, CalendarCheck2, ScanLine, Target, ShieldAlert, ChevronDown } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from 'react'
 import { useAuth } from '../lib/auth'
 import { canAccess, type PermissionKey } from '../lib/permissions'
 import { PWAInstallButton } from '../components/PWAInstallButton'
@@ -442,7 +442,7 @@ export function AppLayout() {
             )
             const grouped=new Set(navGroups.flatMap(g=>g.routes))
             const path=location.pathname
-            const nodes:JSX.Element[]=visibleItems.filter(i=>!grouped.has(i.to)).map(renderLink)
+            const nodes:ReactElement[]=visibleItems.filter(i=>!grouped.has(i.to)).map(renderLink)
             navGroups.forEach(g=>{
               const list=visibleItems.filter(i=>g.routes.includes(i.to))
               if(list.length===0)return
