@@ -7,6 +7,7 @@ import { Html5Qrcode } from 'html5-qrcode'
 import { useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
 import { statusLabels } from '../lib/order'
+import { formatIDR } from '../lib/format'
 import { supabase } from '../lib/supabase'
 import {openOrderReceiptWhatsApp} from '../lib/orderReceipt'
 import type { OrderRow, OrderStatus } from '../types/order'
@@ -436,7 +437,7 @@ export function ProductionPage(){
       <div className="production-scan-result-main">
         <span>ORDER DARI QR NOTA</span>
         <h3>{scanOrder.order_no}</h3>
-        <p>{scanOrder.customer_name} • {scanOrder.customer_phone||'-'}</p>
+        <p>{scanOrder.customer_name} • {scanOrder.customer_phone||'-'} • {formatIDR(Number(scanOrder.total))}</p>
       </div>
       <div className="production-scan-status">
         <span>Proses Sekarang</span>
@@ -511,6 +512,7 @@ export function ProductionPage(){
               </div>
 
               <small className="production-card-wa">WA: {r.customer_phone||'-'}</small>
+              <small className="production-card-total">Total: <b>{formatIDR(Number(r.total))}</b></small>
 
               {r.due_at&&<small className={`production-due-line ${isOverdue(r)?'overdue-text':''}`}>
                 {isOverdue(r)?'⚠ Terlambat: ':'Estimasi: '}

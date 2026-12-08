@@ -354,7 +354,7 @@ ${charges.map(c=>`<div class="row"><span>+ ${escapeReceiptHtml(c.charge_name)}</
         <div>
           <span>ORDER DITEMUKAN</span>
           <h2>{order.order_no}</h2>
-          <p>{order.customer_name} • {order.customer_phone||'-'}</p>
+          <p>{order.customer_name} • {order.customer_phone||'-'} • {formatIDR(Number(order.total))}</p>
         </div>
         <div className="qr-order-badges">
           <span className={`badge status-${order.status}`}>{statusLabels[order.status]}</span>

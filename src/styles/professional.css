@@ -1168,3 +1168,7 @@ html[data-ui="professional"] body .app-shell .sidebar nav .nav-group-items{displ
 html[data-ui="professional"] body .modal-backdrop .pl-reserve-manager{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:9px 10px;border-radius:8px;background:var(--hl-pro-soft);font-size:14px}
 html[data-ui="professional"] body .modal-backdrop .pl-reserve-manager small{display:block;color:var(--hl-pro-muted);font-weight:400}
 html[data-ui="professional"] body .modal-backdrop .pl-reserve-manager input{margin-top:3px}
+
+/* V113.0.222 — Total rupiah di hasil pencarian order */
+html[data-ui="professional"] body .app-shell .production-card-total{display:block;color:var(--hl-pro-muted)}
+html[data-ui="professional"] body .app-shell .production-card-total b{color:var(--hl-pro-text);font-weight:600}
