@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { amountMatches } from '../lib/amountSearch'
 import { CreditCard, Eye, FileSpreadsheet, FileText, Search, TrendingUp, WalletCards } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
@@ -74,7 +75,7 @@ export function IncomeDetailsPage(){
       const month=o?businessMonthKey(o.created_at):''
       if(origin==='old'&&(!month||month>=from.slice(0,7)))return false
       if(origin==='period'&&month!==from.slice(0,7))return false
-      return `${o?.order_no||''} ${o?.customer_name||''} ${p.method||''}`.toLowerCase().includes(key)
+      return `${o?.order_no||''} ${o?.customer_name||''} ${p.method||''}`.toLowerCase().includes(key)||amountMatches(query,p.amount,o?.total)
     })
   },[payments,query,orderMap,origin,from])
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { amountMatches } from '../lib/amountSearch'
 import { CreditCard, Eye, FileSpreadsheet, FileText, MessageCircle, ReceiptText, Search, WalletCards } from 'lucide-react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '../components/PageHeader'
@@ -70,7 +71,7 @@ export function ReceivablesPage(){
     const key=query.toLowerCase().trim()
     if(!key)return rows
     return rows.filter(r=>
-      `${r.order_no} ${r.customer_name||''} ${r.customer_phone||''}`.toLowerCase().includes(key)
+      `${r.order_no} ${r.customer_name||''} ${r.customer_phone||''}`.toLowerCase().includes(key)||amountMatches(query,r.total,r.paid_amount,Math.max(0,Number(r.total)-Number(r.paid_amount)))
     )
   },[rows,query,loadedKey,reportKey])
 

@@ -1,4 +1,5 @@
 import {useCallback,useEffect,useMemo,useState} from 'react'
+import { amountMatches } from '../lib/amountSearch'
 import type {FormEvent} from 'react'
 import {Search} from 'lucide-react'
 import {Modal} from './Modal'
@@ -40,7 +41,7 @@ export function PaymentMethodChange(){
  },[])
  useEffect(()=>{void load()},[load])
  const pendingByPayment=useMemo(()=>new Set(reqs.filter(r=>r.status==='pending').map(r=>r.payment_id)),[reqs])
- const filtered=useMemo(()=>{const k=query.toLowerCase().trim();return pays.filter(x=>!k||`${info[x.order_id]?.order_no||''} ${info[x.order_id]?.customer_name||''}`.toLowerCase().includes(k)).slice(0,60)},[pays,info,query])
+ const filtered=useMemo(()=>{const k=query.toLowerCase().trim();return pays.filter(x=>!k||`${info[x.order_id]?.order_no||''} ${info[x.order_id]?.customer_name||''}`.toLowerCase().includes(k)||amountMatches(query,x.amount)).slice(0,60)},[pays,info,query])
  const pending=reqs.filter(r=>r.status==='pending')
  const decided=reqs.filter(r=>r.status!=='pending').slice(0,5)
  const open=(x:Pay)=>{setSel(x);setNext(methods.find(m=>m!==x.method)||'cash');setReason('');setError('');setOk('')}

@@ -1,4 +1,5 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { amountMatches } from '../lib/amountSearch'
 import { CheckCircle2, CircleDollarSign, CreditCard, Eye, Image, PackageCheck, Search, WalletCards, XCircle } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { Modal } from '../components/Modal'
@@ -69,7 +70,7 @@ export function PaymentsPage(){
     if(found)openPay(found)
   },[searchParams,rows])
 
-  const filtered=useMemo(()=>{const k=query.toLowerCase().trim();return !k?rows:rows.filter(r=>`${r.order_no} ${r.customer_name} ${r.customer_phone}`.toLowerCase().includes(k))},[rows,query])
+  const filtered=useMemo(()=>{const k=query.toLowerCase().trim();return !k?rows:rows.filter(r=>`${r.order_no} ${r.customer_name} ${r.customer_phone}`.toLowerCase().includes(k)||amountMatches(query,r.total,r.paid_amount,Math.max(0,Number(r.total)-Number(r.paid_amount))))},[rows,query])
   const receivable=rows.reduce((s,r)=>s+Math.max(0,Number(r.total)-Number(r.paid_amount)),0)
 
   const openPay=(row:OrderRow)=>{

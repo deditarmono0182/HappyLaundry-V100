@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { amountMatches } from '../lib/amountSearch'
 import {
   AlertTriangle, Camera, CheckCircle2, ChevronRight, MessageCircle, QrCode, Search,
   StopCircle, WashingMachine, X
@@ -166,7 +167,7 @@ export function ProductionPage(){
   const filtered=useMemo(()=>{
     const q=query.toLowerCase().trim()
     const searched=q
-      ? rows.filter(r=>`${r.order_no} ${r.customer_name} ${r.customer_phone}`.toLowerCase().includes(q))
+      ? rows.filter(r=>`${r.order_no} ${r.customer_name} ${r.customer_phone}`.toLowerCase().includes(q)||amountMatches(query,r.total,r.paid_amount,Math.max(0,Number(r.total)-Number(r.paid_amount))))
       : rows
 
     if(filter==='overdue'){
