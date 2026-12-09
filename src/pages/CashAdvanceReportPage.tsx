@@ -124,6 +124,8 @@ export function CashAdvanceReportPage(){
     summary:[['Kasbon Baru',totals.issued],['Total Dibayar',paid(totals)]] as Array<[string,number]>
   })
   const current=currentSelection
+  // Kembali ke halaman asal (Keuangan atau daftar laporan). Tanpa riwayat, tutup rincian saja.
+  const goBack=()=>{if(Number((window.history.state as {idx?:number}|null)?.idx||0)>0)navigate(-1);else setSearchParams({})}
   if(!allowed)return <div className="error-box">Laporan kasbon memerlukan akses Keuangan.</div>
   return <>
     <PageHeader eyebrow="KEUANGAN • KASBON" title="Laporan Kasbon Karyawan" description="Ringkasan seluruh karyawan dan riwayat rinci transaksi kasbon. Pengajuan dan persetujuan tersedia langsung di halaman Keuangan." action={<button className="secondary-button" onClick={()=>navigate('/finance')}><ChevronLeft size={16}/>Keuangan</button>}/>
@@ -196,7 +198,7 @@ export function CashAdvanceReportPage(){
     </section>}
     {data&&!loading&&selectedParam&&!current&&<div className="error-box">Karyawan ini tidak memiliki kasbon aktif atau lunas yang dapat ditampilkan.</div>}
     {current&&<section ref={detailsRef} className="panel cash-report-employee-detail" style={{padding:16,scrollMarginTop:90}}>
-      <div className="cash-report-detail-heading"><div><h3>Riwayat Kasbon — {current.employee.name}</h3></div><div className="cash-report-actions"><button className="secondary-button" disabled={loading} onClick={()=>downloadXls(exportOptions(true))}><FileSpreadsheet size={16}/>Excel Karyawan</button><button className="secondary-button" disabled={loading} onClick={()=>printPdf(exportOptions(true))}><Printer size={16}/>Print Karyawan</button><button className="secondary-button" onClick={()=>{setSearchParams({})}}>Kembali</button></div></div>
+      <div className="cash-report-detail-heading"><div><h3>Riwayat Kasbon — {current.employee.name}</h3></div><div className="cash-report-actions"><button className="secondary-button" disabled={loading} onClick={()=>downloadXls(exportOptions(true))}><FileSpreadsheet size={16}/>Excel Karyawan</button><button className="secondary-button" disabled={loading} onClick={()=>printPdf(exportOptions(true))}><Printer size={16}/>Print Karyawan</button><button className="secondary-button" onClick={goBack}>Kembali</button></div></div>
       {limitFor(current.employee.id)&&<div className={Number(limitFor(current.employee.id)?.excess)>0?'error-box':'info-box'} role="status">Gaji tersedia bulan {limitFor(current.employee.id)?.payroll_month.slice(0,7)}: <b>{formatRupiah(Number(limitFor(current.employee.id)?.salary_available))}</b>. {Number(limitFor(current.employee.id)?.excess)>0?`⚠ Kasbon melebihi gaji sebesar ${formatRupiah(Number(limitFor(current.employee.id)?.excess))}.`:'Saldo kasbon masih dalam batas gaji tersedia.'} Gaji dihitung dari data tercatat, setelah potongan kasbon dan pembayaran gaji.</div>}
       <div className="cash-report-stats cash-advance-detail-stats">
         <div><span>Total kasbon</span><strong>{formatRupiah(current.total)}</strong></div>
