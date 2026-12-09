@@ -7,7 +7,7 @@ import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 're
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle, CalendarDays, Eye, FileSpreadsheet, FileText, HandCoins, ImageUp, Percent, Plus,
-  ReceiptText, Search, Settings2, Pencil, Save, Trash2, TrendingDown, TrendingUp, WalletCards
+  Search, Settings2, Pencil, Save, Trash2, TrendingDown, TrendingUp, WalletCards
 } from 'lucide-react'
 import { Modal } from '../components/Modal'
 import { PageHeader } from '../components/PageHeader'
@@ -106,6 +106,16 @@ export function FinancePage(){
   const [showZeroCategories,setShowZeroCategories]=useState(false)
   const [open,setOpen]=useState(false)
   const [shareOpen,setShareOpen]=useState(false)
+  const [kbOpen,setKbOpen]=useState(false)
+  const [bhOpen,setBhOpen]=useState(false)
+  const [topMenu,setTopMenu]=useState(false)
+  const [rowMenuId,setRowMenuId]=useState<string|null>(null)
+  useEffect(()=>{
+    if(!topMenu&&rowMenuId===null)return
+    const close=()=>{setTopMenu(false);setRowMenuId(null)}
+    document.addEventListener('click',close)
+    return ()=>document.removeEventListener('click',close)
+  },[topMenu,rowMenuId])
   const [shareDraft,setShareDraft]=useState<Record<string,string>>({})
   const [busy,setBusy]=useState(false)
   const [shareBusy,setShareBusy]=useState(false)
@@ -581,37 +591,41 @@ export function FinancePage(){
         ? "Pantau pemasukan, pengeluaran, piutang, laba bersih, dan bagi hasil per kategori layanan."
         : "Catat dan pantau pengeluaran operasional sesuai hak akses karyawan."}
       action={<div className="finance-actions">
-        <button className="secondary-button" onClick={exportCSV}><FileSpreadsheet size={17}/>Export CSV</button>
         <button className="secondary-button cash-advance-input-button" onClick={openCashAdvanceInput}><HandCoins size={17}/>Input Kas Bon</button>
         <button className="primary-button" onClick={()=>setOpen(true)}><Plus size={17}/>Tambah Pengeluaran</button>
+        <div className="fin-more">
+          <button type="button" className="secondary-button" aria-label="Menu lainnya" aria-expanded={topMenu} onClick={e=>{e.stopPropagation();setTopMenu(o=>!o);setRowMenuId(null)}}>⋯</button>
+          {topMenu&&<div className="fin-pop" role="menu"><button type="button" role="menuitem" onClick={()=>{setTopMenu(false);exportCSV()}}><FileSpreadsheet size={16}/>Export CSV</button></div>}
+        </div>
       </div>}
     />
 
-    {!isOwner&&<div className="employee-finance-note">
-      <b>Akses Karyawan: Keuangan</b>
+    {!isOwner&&<details className="employee-finance-note">
+      <summary><b>Akses Karyawan: Keuangan</b></summary>
       <span>Anda dapat mencatat pengeluaran dan kas bon karyawan. Kas bon dicatat sebagai kas keluar + piutang karyawan, bukan biaya laba rugi. Pengaturan Bagi Hasil hanya tersedia untuk Owner.</span>
-    </div>}
+    </details>}
 
-    <section className="panel finance-cash-advance-panel">
-      <div className="finance-cash-advance-heading">
-        <div>
-          <span className="eyebrow">KAS BON KARYAWAN</span>
-          <h3>Kas Bon / Piutang Karyawan</h3>
-          <p>Saat kas bon diberikan, Kas Harian berkurang. Saldo kas bon tetap menjadi piutang karyawan dan tidak masuk biaya operasional.</p>
-        </div>
-      </div>
-      <div className="cash-report-actions" style={{marginBottom:12}}>
-          <button type="button" className="secondary-button" onClick={()=>navigate('/finance/cash-advances')}>Laporan Seluruh Karyawan</button>
-          <button type="button" className="secondary-button" aria-controls="finance-cash-advance-requests" aria-expanded={requestTab==='addition'} onClick={()=>setRequestTab('addition')}>Pengajuan Tambahan Kasbon</button>
-          <button type="button" className="secondary-button" aria-controls="finance-cash-advance-requests" aria-expanded={requestTab==='correction'} onClick={()=>setRequestTab('correction')}>Pengajuan Koreksi Kasbon</button>
-          <button type="button" className="secondary-button" aria-controls="finance-cash-advance-requests" aria-expanded={requestTab==='cancel'} onClick={()=>setRequestTab('cancel')}>Pengajuan Batal Kasbon</button>
-          <button type="button" className="secondary-button" onClick={openCashAdvanceInput}><HandCoins size={16}/>Input Kas Bon</button>
-      </div>
+    <section className="panel finance-cash-advance-panel fin-card-panel">
+      <button type="button" className="fin-card-open" onClick={()=>setKbOpen(true)}>
+        <span className="fin-card-title"><b>Kas Bon Karyawan</b><small>Ketuk untuk laporan, input, dan pengajuan</small></span>
+        <span className="fin-card-value"><small>Sisa piutang karyawan</small><b>{formatRupiah(financeCashAdvances.reduce((sum,row)=>sum+Number(row.remaining_amount||0),0))}</b></span>
+        <span className="fin-card-chev" aria-hidden="true">›</span>
+      </button>
       {additionNotice&&<div className="success-box" role="status">{additionNotice} Lihat statusnya melalui Pengajuan Tambahan Kasbon di halaman ini.</div>}
       {requestTab&&<FinanceCashAdvanceRequestCenter showHistory={requestParams.get('kasbon_history')==='1'} focusRequestId={requestParams.get('request_id')||undefined} key={`${requestRevision}:${requestParams.get('request_id')||''}:${requestParams.get('kasbon_history')||''}`} tab={requestTab} isOwner={isOwner} onClose={()=>{setRequestTab(null);setRequestParams(previous=>{const next=new URLSearchParams(previous);next.delete('kasbon_requests');next.delete('kasbon_history');next.delete('request_id');return next},{replace:true})}} onChanged={async()=>{await Promise.all([loadCashAdvances(),load()])}}/>}
-      {cashAdvanceSummaryLoading?<p role="status">Memuat total kasbon per karyawan...</p>:cashAdvanceSummaryError?<div className="error-box">Gagal mengambil ringkasan kasbon: {cashAdvanceSummaryError}. Pastikan SQL 074 sudah dijalankan. <button type="button" className="secondary-button" onClick={()=>void loadCashAdvances()}>Coba Lagi</button></div>:<FinanceCashAdvanceSummary rows={financeCashAdvances} onSelect={id=>navigate(`/finance/cash-advances?employee=${encodeURIComponent(id)}`)}/>}
-      <details className="finance-kasbon-notes"><summary>ⓘ Penjelasan kasbon</summary><div className="finance-cash-advance-footnote">Pembayaran dicatat Owner melalui Absensi & Gaji → Potongan Kasbon: potong gaji, tunai, atau transfer. Tunai/transfer tercatat di Kas Harian dan tidak menjadi omzet laundry.</div></details>
     </section>
+    {kbOpen&&<Modal title="Kas Bon Karyawan" className="fin-kb-modal" onClose={()=>setKbOpen(false)}>
+      <p className="fin-kb-lead">Saat kas bon diberikan, Kas Harian berkurang. Saldo kas bon tetap menjadi piutang karyawan dan tidak masuk biaya operasional.</p>
+      <div className="fin-menu-list">
+        <button type="button" onClick={()=>{setKbOpen(false);navigate('/finance/cash-advances')}}><span>Laporan Seluruh Karyawan</span><span aria-hidden="true">›</span></button>
+        <button type="button" onClick={()=>{setKbOpen(false);openCashAdvanceInput()}}><span>Input Kas Bon</span><span aria-hidden="true">›</span></button>
+        <button type="button" onClick={()=>{setKbOpen(false);setRequestTab('addition')}}><span>Pengajuan Tambahan Kasbon</span><span aria-hidden="true">›</span></button>
+        <button type="button" onClick={()=>{setKbOpen(false);setRequestTab('correction')}}><span>Pengajuan Koreksi Kasbon</span><span aria-hidden="true">›</span></button>
+        <button type="button" onClick={()=>{setKbOpen(false);setRequestTab('cancel')}}><span>Pengajuan Batal Kasbon</span><span aria-hidden="true">›</span></button>
+      </div>
+      {cashAdvanceSummaryLoading?<p role="status">Memuat total kasbon per karyawan...</p>:cashAdvanceSummaryError?<div className="error-box">Gagal mengambil ringkasan kasbon: {cashAdvanceSummaryError}. Pastikan SQL 074 sudah dijalankan. <button type="button" className="secondary-button" onClick={()=>void loadCashAdvances()}>Coba Lagi</button></div>:<FinanceCashAdvanceSummary rows={financeCashAdvances} onSelect={id=>{setKbOpen(false);navigate(`/finance/cash-advances?employee=${encodeURIComponent(id)}`)}}/>}
+      <details className="finance-kasbon-notes"><summary>ⓘ Penjelasan kasbon</summary><div className="finance-cash-advance-footnote">Pembayaran dicatat Owner melalui Absensi & Gaji → Potongan Kasbon: potong gaji, tunai, atau transfer. Tunai/transfer tercatat di Kas Harian dan tidak menjadi omzet laundry.</div></details>
+    </Modal>}
 
     <section className="panel finance-filter">
       <label>Dari<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label>
@@ -626,15 +640,22 @@ export function FinancePage(){
       <button type="button" className="finance-click-stat finance-expense-click" onClick={()=>navigate('/finance/expenses')} title="Buka daftar pengeluaran">
         <StatCard icon={TrendingDown} label="Pengeluaran" value={formatRupiah(stats.expense)} caption={`${expenses.length} operasional + ${payrollExpenses.length} payroll lengkap • Klik untuk lihat`}/>
       </button>
-      <StatCard icon={WalletCards} label="Laba Bersih" value={formatRupiah(stats.net)} caption="Pemasukan - pengeluaran"/>
+      <StatCard icon={WalletCards} label="Laba Bersih" value={formatRupiah(stats.net)} caption={`Margin ${stats.margin.toFixed(1)}%`}/>
       <button type="button" className="finance-click-stat" onClick={()=>navigate('/receivables')} title="Buka daftar piutang">
         <StatCard icon={AlertTriangle} label="Piutang" value={formatRupiah(stats.receivable)} caption={`${stats.receivableCount} order belum lunas • Klik untuk lihat`}/>
       </button>
-      <StatCard icon={ReceiptText} label="Margin" value={`${stats.margin.toFixed(1)}%`} caption="Margin laba bersih"/>
     </section>
 
     {isOwner&&<>
-    <section className="panel revenue-share-panel">
+    <section className="panel fin-bh-card fin-card-panel">
+      <button type="button" className="fin-card-open" onClick={()=>setBhOpen(true)}>
+        <span className="fin-card-title"><b>Bagi Hasil per Kategori</b><small>Dari {formatRupiah(revenueSharing.totalRevenue)} order masuk • ketuk untuk rincian</small></span>
+        <span className="fin-card-value"><small>Total bagi hasil</small><b>{formatRupiah(revenueSharing.totalShare)}</b></span>
+        <span className="fin-card-chev" aria-hidden="true">›</span>
+      </button>
+    </section>
+    {bhOpen&&<Modal title="Bagi Hasil per Kategori Layanan" className="fin-bh-modal" onClose={()=>setBhOpen(false)}>
+    <div className="revenue-share-panel">
       <div className="revenue-share-heading">
         <div>
           <span className="eyebrow">REVENUE SHARING</span>
@@ -651,7 +672,7 @@ export function FinancePage(){
           <button
             type="button"
             className="secondary-button"
-            onClick={openShareSettings}
+            onClick={()=>{setBhOpen(false);openShareSettings()}}
             disabled={!isOwner}
             title={isOwner?'Ubah persentase bagi hasil':'Hanya Owner yang dapat mengubah persentase'}
           >
@@ -707,7 +728,8 @@ export function FinancePage(){
         </table>
       </div>
       {revenueSharing.rows.filter((row:{revenue:number;shareAmount:number})=>!(row.revenue>0||row.shareAmount>0)).length>0&&<button type="button" className="secondary-button revenue-zero-toggle" onClick={()=>setShowZeroCategories(!showZeroCategories)}>{showZeroCategories?'Sembunyikan kategori Rp 0':`Tampilkan ${revenueSharing.rows.filter((row:{revenue:number;shareAmount:number})=>!(row.revenue>0||row.shareAmount>0)).length} kategori Rp 0`}</button>}
-    </section>
+    </div>
+    </Modal>}
     </>}
 
     <section className="finance-grid">
@@ -717,43 +739,33 @@ export function FinancePage(){
           <span className="record-count">{filtered.length} pengeluaran</span>
         </div>
         {message&&<div className="error-box inline-message">{message}</div>}
+        {grouped.length>0&&<div className="fin-tops"><span>Terbesar:</span>{grouped.slice(0,3).map(([name,value])=><span className="fin-top-chip" key={name}>{name} <b>{formatRupiah(value)}</b></span>)}</div>
+        }
         <div className="table-wrap"><table>
-          <thead><tr><th>Tanggal</th><th>Kategori</th><th>Grup</th><th>Keterangan</th><th>Metode</th><th>Bukti</th><th>Nominal</th><th>Aksi</th></tr></thead>
+          <thead><tr><th>Tanggal</th><th>Kategori</th><th>Keterangan</th><th>Nominal</th><th aria-label="Aksi"/></tr></thead>
           <tbody>
-            {filtered.map(row=><tr key={row.id}>
+            {filtered.map(row=>{
+              const isPayroll=row.payment_method==='payroll'
+              const proof='proof_path' in row&&row.proof_path
+              return <tr key={row.id}>
               <td>{new Date(`${row.expense_date}T00:00:00`).toLocaleDateString('id-ID',{day:'2-digit',month:'2-digit',year:'numeric'})}</td>
-              <td><b>{row.category_name}</b></td>
-              <td>{row.group_name||'-'}</td>
+              <td><b>{row.category_name}</b> <span className={`fin-chip ${isPayroll?'payroll-expense-badge':''}`}>{isPayroll?'GAJI':row.payment_method.toUpperCase()}</span>{row.group_name&&<small className="table-sub">{row.group_name}</small>}</td>
               <td className="expense-desc-cell"><span className={`expense-desc ${openDesc[row.id]?'is-open':''}`} title={row.description||''} onClick={()=>setOpenDesc({...openDesc,[row.id]:!openDesc[row.id]})}>{row.description||'-'}</span>{row.reference&&<small className="table-sub">Ref: {row.reference}</small>}</td>
-              <td><span className={row.payment_method==='payroll'?'payroll-expense-badge':''}>{row.payment_method==='payroll'?'GAJI':row.payment_method.toUpperCase()}</span></td>
-              <td>{'proof_path' in row&&row.proof_path
-                ? <button type="button" className="expense-proof-view" onClick={()=>void viewExpenseProof(row)}><Eye size={14}/>Lihat</button>
-                : <span className="expense-proof-empty">-</span>}</td>
               <td><b>{formatRupiah(Number(row.amount))}</b></td>
-              <td>{row.payment_method!=='payroll'
-                ? <div className="expense-row-actions">
-                    <button type="button" className="expense-edit-button" aria-label="Edit pengeluaran" title="Edit" onClick={()=>openEditExpense(row as ExpenseRow)}><Pencil size={14}/><span>Edit</span></button>
-                    <button type="button" className="expense-delete-request" aria-label={isOwner?'Hapus pengeluaran':'Ajukan hapus pengeluaran'} title={isOwner?'Hapus':'Ajukan Hapus'} onClick={()=>{setDeleteExpense(row as ExpenseRow);setDeleteReason('');setDeletePhrase('');setMessage('')}}>
-                      <Trash2 size={14}/><span className="delete-label">{isOwner?'Hapus':'Ajukan Hapus'}</span>
-                    </button>
-                  </div>
+              <td className="fin-row-menu">{(!isPayroll||proof)
+                ? <><button type="button" className="fin-dots" aria-label="Aksi pengeluaran" aria-expanded={rowMenuId===row.id} onClick={e=>{e.stopPropagation();setRowMenuId(rowMenuId===row.id?null:row.id);setTopMenu(false)}}>⋯</button>
+                  {rowMenuId===row.id&&<div className="fin-pop" role="menu">
+                    {proof&&<button type="button" role="menuitem" onClick={()=>{setRowMenuId(null);void viewExpenseProof(row)}}><Eye size={15}/>Lihat Bukti</button>}
+                    {!isPayroll&&<button type="button" role="menuitem" onClick={()=>{setRowMenuId(null);openEditExpense(row as ExpenseRow)}}><Pencil size={15}/>Edit</button>}
+                    {!isPayroll&&<button type="button" role="menuitem" onClick={()=>{setRowMenuId(null);setDeleteExpense(row as ExpenseRow);setDeleteReason('');setDeletePhrase('');setMessage('')}}><Trash2 size={15}/>{isOwner?'Hapus':'Ajukan Hapus'}</button>}
+                  </div>}</>
                 : <span className="expense-proof-empty">-</span>}</td>
-            </tr>)}
-            {filtered.length===0&&<tr><td colSpan={8} className="table-empty">Belum ada pengeluaran di periode ini.</td></tr>}
+            </tr>})}
+            {filtered.length===0&&<tr><td colSpan={5} className="table-empty">Belum ada pengeluaran di periode ini.</td></tr>}
           </tbody>
         </table></div>
       </article>
 
-      <article className="panel finance-category-card">
-        <h3>Pengeluaran Terbesar</h3>
-        <p>Berdasarkan kategori pada periode terpilih.</p>
-        <div className="finance-category-list">
-          {grouped.map(([name,value],index)=><div key={name}>
-            <span>{index+1}</span><div><b>{name}</b><small>{formatRupiah(value)}</small></div>
-          </div>)}
-          {grouped.length===0&&<div className="table-empty">Belum ada data.</div>}
-        </div>
-      </article>
     </section>
 
     {editExpense&&<Modal title="Edit Pengeluaran" onClose={()=>setEditExpense(null)}>
