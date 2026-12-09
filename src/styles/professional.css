@@ -1172,3 +1172,39 @@ html[data-ui="professional"] body .modal-backdrop .pl-reserve-manager input{marg
 /* V113.0.222 — Total rupiah di hasil pencarian order */
 html[data-ui="professional"] body .app-shell .production-card-total{display:block;color:var(--hl-pro-muted)}
 html[data-ui="professional"] body .app-shell .production-card-total b{color:var(--hl-pro-text);font-weight:600}
+
+/* V113.0.223 — Laporan Kasbon Karyawan: tab, daftar baris, menu ekspor */
+html[data-ui="professional"] body .app-shell .cr-tabbar{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:1px solid var(--hl-pro-border);margin:14px 0 12px}
+html[data-ui="professional"] body .app-shell .cr-tabs{display:flex;gap:4px}
+html[data-ui="professional"] body .app-shell .cr-tabs button{border:0!important;box-shadow:none!important;background:transparent!important;color:var(--hl-pro-muted)!important;padding:9px 14px!important;border-radius:0!important;border-bottom:2px solid transparent!important;margin-bottom:-1px;font-weight:500;cursor:pointer}
+html[data-ui="professional"] body .app-shell .cr-tabs button.on{color:var(--hl-pro-blue)!important;border-bottom-color:var(--hl-pro-blue)!important}
+html[data-ui="professional"] body .app-shell .cr-tools{display:flex;gap:8px;align-items:center;padding-bottom:6px;flex-wrap:wrap}
+html[data-ui="professional"] body .app-shell .cr-menu{position:relative}
+html[data-ui="professional"] body .app-shell .cr-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:20;min-width:180px;background:var(--hl-pro-surface);border:1px solid var(--hl-pro-border);border-radius:10px;padding:6px;display:grid;gap:2px;box-shadow:0 6px 20px rgba(15,23,42,.18)}
+html[data-ui="professional"] body .app-shell .cr-pop button{display:flex;gap:8px;align-items:center;border:0!important;background:transparent!important;box-shadow:none!important;padding:9px 10px!important;border-radius:6px!important;text-align:left;color:var(--hl-pro-text)!important;cursor:pointer;font:inherit}
+html[data-ui="professional"] body .app-shell .cr-pop button:hover{background:var(--hl-pro-soft)!important}
+html[data-ui="professional"] body .app-shell .cr-list{display:grid}
+html[data-ui="professional"] body .app-shell .cr-row{display:grid;grid-template-columns:minmax(0,1.6fr) 1fr 1fr 1fr 20px;gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid var(--hl-pro-border);cursor:pointer}
+html[data-ui="professional"] body .app-shell .cr-row:hover{background:var(--hl-pro-soft)}
+html[data-ui="professional"] body .app-shell .cr-row:focus-visible{outline:2px solid var(--hl-pro-blue);outline-offset:-2px}
+html[data-ui="professional"] body .app-shell .cr-head{cursor:default;color:var(--hl-pro-muted);font-size:13px;font-weight:500;background:var(--hl-pro-soft);border-radius:8px;border-bottom:0}
+html[data-ui="professional"] body .app-shell .cr-head:hover{background:var(--hl-pro-soft)}
+html[data-ui="professional"] body .app-shell .cr-row>span:nth-child(2),html[data-ui="professional"] body .app-shell .cr-row>span:nth-child(3),html[data-ui="professional"] body .app-shell .cr-row>span:nth-child(4){text-align:right}
+html[data-ui="professional"] body .app-shell .cr-name b{display:block;font-weight:500}
+html[data-ui="professional"] body .app-shell .cr-name small{display:block;color:var(--hl-pro-muted);font-size:12.5px}
+html[data-ui="professional"] body .app-shell .cr-bar{display:block;height:5px;border-radius:999px;background:var(--hl-pro-border);margin-top:6px;overflow:hidden}
+html[data-ui="professional"] body .app-shell .cr-bar i{display:block;height:100%;background:#1b7f4b}
+html[data-ui="professional"] body .app-shell .cr-rest b{font-weight:600}
+html[data-ui="professional"] body .app-shell .cr-chev{color:var(--hl-pro-muted)}
+html[data-ui="professional"] body .app-shell .cr-row em{display:none;font-style:normal}
+html[data-ui="professional"] body .app-shell .cr-empty{padding:14px;color:var(--hl-pro-muted);margin:0}
+@media (max-width:560px){
+  html[data-ui="professional"] body .app-shell .cr-head{display:none}
+  html[data-ui="professional"] body .app-shell .cr-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name rest" "total paid";row-gap:4px}
+  html[data-ui="professional"] body .app-shell .cr-row .cr-name{grid-area:name}
+  html[data-ui="professional"] body .app-shell .cr-row .cr-rest{grid-area:rest;text-align:right}
+  html[data-ui="professional"] body .app-shell .cr-row .cr-total{grid-area:total;text-align:left!important;color:var(--hl-pro-muted);font-size:13px}
+  html[data-ui="professional"] body .app-shell .cr-row .cr-paid{grid-area:paid;text-align:right!important;color:var(--hl-pro-muted);font-size:13px}
+  html[data-ui="professional"] body .app-shell .cr-row .cr-chev{display:none}
+  html[data-ui="professional"] body .app-shell .cr-row em{display:inline}
+}

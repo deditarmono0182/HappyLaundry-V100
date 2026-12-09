@@ -38,6 +38,8 @@ export function CashAdvanceReportPage(){
   const [query,setQuery]=useState('')
   const [includeClosed,setIncludeClosed]=useState(true)
   const detailsRef=useRef<HTMLElement|null>(null)
+  const [tab,setTab]=useState<'sum'|'month'>('sum')
+  const [menuOpen,setMenuOpen]=useState(false)
   const load=useCallback(async()=>{
     setLoading(true);setError('')
     try{
@@ -125,52 +127,76 @@ export function CashAdvanceReportPage(){
   if(!allowed)return <div className="error-box">Laporan kasbon memerlukan akses Keuangan.</div>
   return <>
     <PageHeader eyebrow="KEUANGAN • KASBON" title="Laporan Kasbon Karyawan" description="Ringkasan seluruh karyawan dan riwayat rinci transaksi kasbon. Pengajuan dan persetujuan tersedia langsung di halaman Keuangan." action={<button className="secondary-button" onClick={()=>navigate('/finance')}><ChevronLeft size={16}/>Keuangan</button>}/>
-    <section className="panel" style={{padding:16}}>
-      <h2>Rekap Kasbon Bulanan</h2>
-      <div className="cash-report-toolbar">
-        <label>Bulan transaksi <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
-        <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>downloadXls(monthlyExport())}>Excel Bulanan</button>
-        <button className="secondary-button" disabled={!data||loading||!month} onClick={()=>printPdf(monthlyExport())}>PDF Bulanan</button>
-      </div>
-      <p>Kasbon baru mengikuti tanggal pemberian (nominal setelah koreksi). Potong Gaji mengikuti bulan gaji yang dipilih saat potongan dibuat. Tunai dan Transfer mengikuti tanggal bayar (WIB), termasuk pembayaran atas kasbon bulan sebelumnya. Koreksi saldo dan transaksi yang dibatalkan tidak dihitung sebagai pembayaran.</p>
-      {data&&!loading&&month&&<>
-        <div className="cash-report-stats">
-          <div><span>Kasbon Baru</span><strong>{formatRupiah(totals.issued)}</strong></div>
-          <div><span>Total Dibayar</span><strong>{formatRupiah(paid(totals))}</strong></div>
-        </div>
-        <div className="table-wrap"><table><thead><tr>{monthlyHeaders.map(h=><th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{monthlyRows.map(r=><tr key={r.employee.id}><td>{r.employee.name}</td>{[r.issued,r.salary,r.cash,r.transfer,paid(r)].map((amount,i)=><td key={i}>{formatRupiah(amount)}</td>)}</tr>)}
-            {!monthlyRows.length&&<tr><td colSpan={6}>Tidak ada transaksi pada bulan dan pencarian ini.</td></tr>}
-          </tbody></table></div>
-      </>}
-    </section>
-    <section className="panel" style={{padding:16}}>
-      <div className="cash-report-toolbar">
-        <input aria-label="Cari karyawan" placeholder="Cari nama / ID karyawan..." value={query} onChange={e=>setQuery(e.target.value)}/>
-        <label><input type="checkbox" checked={includeClosed} onChange={e=>setIncludeClosed(e.target.checked)}/> Tampilkan kasbon lunas</label>
-        <button className="secondary-button" disabled={loading} onClick={()=>void load()}><RefreshCw size={16}/>Refresh</button>
-        <button className="secondary-button" disabled={!data||loading} onClick={()=>downloadXls(exportOptions())}><FileSpreadsheet size={16}/>Excel</button>
-        <button className="secondary-button" disabled={!data||loading} onClick={()=>printPdf(exportOptions())}><Printer size={16}/>Print / PDF</button>
-      </div>
+    {!current&&<section className="panel cash-report-main" style={{padding:16}}>
       {error&&<div className="error-box">Gagal mengambil laporan: {error}. Pastikan SQL 071, 072, 073, dan 082 sudah dijalankan.</div>}
       {loading&&<p>Memuat seluruh kasbon...</p>}
       {data&&<>
         <div className="cash-report-stats">
           <div><span>Total Kasbon</span><strong>{formatRupiah(grand.total)}</strong></div>
-          <div><span>Terbayar / Selisih Saldo</span><strong>{formatRupiah(grand.paid)}</strong></div>
-          <div><span>Sisa Piutang Karyawan</span><strong>{formatRupiah(grand.remaining)}</strong></div>
+          <div><span>Sudah dibayar / dipotong gaji</span><strong>{formatRupiah(grand.paid)}</strong></div>
+          <div style={{borderColor:'var(--hl-pro-blue,#1e6fd9)'}}><span>Sisa Piutang Karyawan</span><strong style={{color:'var(--hl-pro-blue,#1e6fd9)'}}>{formatRupiah(grand.remaining)}</strong></div>
         </div>
         {overLimit.length>0&&<div role="alert" className="error-box">⚠ {overLimit.length} karyawan memiliki saldo kasbon melebihi gaji tersedia bulan berjalan. Periksa tanda peringatan pada nama karyawan.</div>}
-        <div className="table-wrap"><table><thead><tr><th>Karyawan</th><th>Total Kasbon</th><th>Terbayar / Selisih</th><th>Sisa Kasbon</th><th>Transaksi</th><th>Aksi</th></tr></thead><tbody>
-          {filtered.map(s=><tr key={s.employee.id}><td><button type="button" className="cash-advance-employee-link" onClick={()=>{setSearchParams({employee:s.employee.id})}}>{s.employee.name}</button><small style={{display:'block'}}>{s.employee.login_id}</small>{Number(limitFor(s.employee.id)?.excess)>0&&<small className="cash-advance-over">⚠ Melebihi gaji {formatRupiah(Number(limitFor(s.employee.id)?.excess))}</small>}</td><td>{formatRupiah(s.total)}</td><td>{formatRupiah(s.paid)}</td><td><b>{formatRupiah(s.remaining)}</b></td><td>{s.count}</td><td><button className="secondary-button" onClick={()=>{setSearchParams({employee:s.employee.id})}}>Lihat Rincian</button></td></tr>)}
-          {filtered.length===0&&<tr><td colSpan={6}>Belum ada kasbon pada filter ini.</td></tr>}
-        </tbody></table></div>
-        <p className="cash-report-note">Nilai terbayar/selisih dihitung dari nominal kasbon dikurangi saldo tersisa. Termasuk potongan gaji dan penyesuaian saldo; bukan otomatis berarti uang kas masuk.</p>
+        <div className="cr-tabbar">
+          <div className="cr-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab==='sum'} className={tab==='sum'?'on':''} onClick={()=>{setTab('sum');setMenuOpen(false)}}>Per Karyawan</button>
+            <button type="button" role="tab" aria-selected={tab==='month'} className={tab==='month'?'on':''} onClick={()=>{setTab('month');setMenuOpen(false)}}>Rekap Bulanan</button>
+          </div>
+          <div className="cr-tools">
+            <button className="secondary-button" disabled={loading} onClick={()=>void load()}><RefreshCw size={16}/>Refresh</button>
+            <div className="cr-menu">
+              <button type="button" className="secondary-button" aria-expanded={menuOpen} disabled={loading||(tab==='month'&&!month)} onClick={()=>setMenuOpen(o=>!o)}>Ekspor ▾</button>
+              {menuOpen&&<div className="cr-pop" role="menu">
+                <button type="button" role="menuitem" onClick={()=>{setMenuOpen(false);downloadXls(tab==='sum'?exportOptions():monthlyExport())}}><FileSpreadsheet size={16}/>{tab==='sum'?'Excel':'Excel Bulanan'}</button>
+                <button type="button" role="menuitem" onClick={()=>{setMenuOpen(false);printPdf(tab==='sum'?exportOptions():monthlyExport())}}><Printer size={16}/>{tab==='sum'?'Print / PDF':'PDF Bulanan'}</button>
+              </div>}
+            </div>
+          </div>
+        </div>
+        {tab==='sum'&&<>
+          <div className="cash-report-toolbar">
+            <input aria-label="Cari karyawan" placeholder="Cari nama / ID karyawan..." value={query} onChange={e=>setQuery(e.target.value)}/>
+            <label><input type="checkbox" checked={includeClosed} onChange={e=>setIncludeClosed(e.target.checked)}/> Tampilkan kasbon lunas</label>
+          </div>
+          <div className="cr-list">
+            <div className="cr-row cr-head"><span>Karyawan</span><span>Total</span><span>Dibayar</span><span>Sisa</span><span/></div>
+            {filtered.map(s=>{
+              const pct=s.total>0?Math.min(100,Math.round(s.paid/s.total*100)):0
+              const open=()=>setSearchParams({employee:s.employee.id})
+              return <div className="cr-row" key={s.employee.id} role="button" tabIndex={0} onClick={open} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}}}>
+                <span className="cr-name"><b>{s.employee.name}</b><small>{s.employee.login_id} • {s.count} transaksi</small>{Number(limitFor(s.employee.id)?.excess)>0&&<small className="cash-advance-over">⚠ Melebihi gaji {formatRupiah(Number(limitFor(s.employee.id)?.excess))}</small>}<span className="cr-bar"><i style={{width:pct+'%'}}/></span></span>
+                <span className="cr-total"><em>Total </em>{formatRupiah(s.total)}</span>
+                <span className="cr-paid"><em>Dibayar </em>{formatRupiah(s.paid)}</span>
+                <span className="cr-rest"><b>{formatRupiah(s.remaining)}</b></span>
+                <span className="cr-chev" aria-hidden="true">›</span>
+              </div>
+            })}
+            {filtered.length===0&&<p className="cr-empty">Belum ada kasbon pada filter ini.</p>}
+          </div>
+          <p className="cash-report-note">Ketuk baris untuk membuka rincian karyawan. Nilai dibayar dihitung dari nominal kasbon dikurangi saldo tersisa. Termasuk potongan gaji dan penyesuaian saldo; bukan otomatis berarti uang kas masuk.</p>
+        </>}
+        {tab==='month'&&<>
+          <div className="cash-report-toolbar">
+            <label>Bulan transaksi <input type="month" value={month} onChange={e=>setMonth(e.target.value)}/></label>
+            <input aria-label="Cari karyawan" placeholder="Cari nama / ID karyawan..." value={query} onChange={e=>setQuery(e.target.value)}/>
+          </div>
+          {month&&<>
+            <div className="cash-report-stats">
+              <div><span>Kasbon Baru</span><strong>{formatRupiah(totals.issued)}</strong></div>
+              <div><span>Total Dibayar</span><strong>{formatRupiah(paid(totals))}</strong></div>
+            </div>
+            <div className="table-wrap"><table><thead><tr>{monthlyHeaders.map(h=><th key={h}>{h}</th>)}</tr></thead>
+              <tbody>{monthlyRows.map(r=><tr key={r.employee.id}><td>{r.employee.name}</td>{[r.issued,r.salary,r.cash,r.transfer,paid(r)].map((amount,i)=><td key={i}>{formatRupiah(amount)}</td>)}</tr>)}
+                {!monthlyRows.length&&<tr><td colSpan={6}>Tidak ada transaksi pada bulan dan pencarian ini.</td></tr>}
+              </tbody></table></div>
+            <p className="cash-report-note">Kasbon baru mengikuti tanggal pemberian (nominal setelah koreksi). Potong Gaji mengikuti bulan gaji yang dipilih saat potongan dibuat. Tunai dan Transfer mengikuti tanggal bayar (WIB), termasuk pembayaran atas kasbon bulan sebelumnya. Koreksi saldo dan transaksi yang dibatalkan tidak dihitung sebagai pembayaran.</p>
+          </>}
+        </>}
       </>}
-    </section>
+    </section>}
     {data&&!loading&&selectedParam&&!current&&<div className="error-box">Karyawan ini tidak memiliki kasbon aktif atau lunas yang dapat ditampilkan.</div>}
     {current&&<section ref={detailsRef} className="panel cash-report-employee-detail" style={{padding:16,scrollMarginTop:90}}>
-      <div className="cash-report-detail-heading"><div><h3>Riwayat Kasbon — {current.employee.name}</h3></div><div className="cash-report-actions"><button className="secondary-button" disabled={loading} onClick={()=>downloadXls(exportOptions(true))}><FileSpreadsheet size={16}/>Excel Karyawan</button><button className="secondary-button" disabled={loading} onClick={()=>printPdf(exportOptions(true))}><Printer size={16}/>Print Karyawan</button><button className="secondary-button" onClick={()=>{setSearchParams({})}}>Tutup Rincian</button></div></div>
+      <div className="cash-report-detail-heading"><div><h3>Riwayat Kasbon — {current.employee.name}</h3></div><div className="cash-report-actions"><button className="secondary-button" disabled={loading} onClick={()=>downloadXls(exportOptions(true))}><FileSpreadsheet size={16}/>Excel Karyawan</button><button className="secondary-button" disabled={loading} onClick={()=>printPdf(exportOptions(true))}><Printer size={16}/>Print Karyawan</button><button className="secondary-button" onClick={()=>{setSearchParams({})}}>Kembali</button></div></div>
       {limitFor(current.employee.id)&&<div className={Number(limitFor(current.employee.id)?.excess)>0?'error-box':'info-box'} role="status">Gaji tersedia bulan {limitFor(current.employee.id)?.payroll_month.slice(0,7)}: <b>{formatRupiah(Number(limitFor(current.employee.id)?.salary_available))}</b>. {Number(limitFor(current.employee.id)?.excess)>0?`⚠ Kasbon melebihi gaji sebesar ${formatRupiah(Number(limitFor(current.employee.id)?.excess))}.`:'Saldo kasbon masih dalam batas gaji tersedia.'} Gaji dihitung dari data tercatat, setelah potongan kasbon dan pembayaran gaji.</div>}
       <div className="cash-report-stats cash-advance-detail-stats">
         <div><span>Total kasbon</span><strong>{formatRupiah(current.total)}</strong></div>
