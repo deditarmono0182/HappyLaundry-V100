@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { loadPayerNames } from '../lib/payerNames'
+import { loadPayerNames, payerText } from '../lib/payerNames'
 import { amountMatches } from '../lib/amountSearch'
 import { CreditCard, Eye, FileSpreadsheet, FileText, Search, TrendingUp, WalletCards } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -17,7 +17,6 @@ interface PaymentRow{
   amount:number
   method:string
   created_at:string
-  created_by?:string|null
 }
 
 interface OrderRowLite{
@@ -48,7 +47,7 @@ export function IncomeDetailsPage(){
     try{
       if(!from||!to||from>to)throw new Error('Pilih rentang tanggal pembayaran yang benar.')
       const p=await readDashboardPages(()=>supabase.from('v100_payments')
-        .select('id,order_id,amount,method,created_at,created_by')
+        .select('id,order_id,amount,method,created_at')
         .gte('created_at',from+'T00:00:00+07:00')
         .lt('created_at',addBusinessDays(to,1)+'T00:00:00+07:00')
         .order('created_at',{ascending:false}).order('id',{ascending:false}))
@@ -62,8 +61,8 @@ export function IncomeDetailsPage(){
         all.push(...(o.data||[]) as OrderRowLite[])
       }
       if(rows.some(p=>!all.some(o=>o.id===p.order_id)))throw new Error('Data nota belum lengkap. Muat ulang untuk menghitung total yang benar.')
-      const names=await loadPayerNames(rows.map(p=>p.created_by))
-      if(seq===sequence.current){setPayments(rows);setOrders(all);setPayerNames(names)}
+      if(seq===sequence.current){setPayments(rows);setOrders(all)}
+      void loadPayerNames(rows.map(p=>p.id)).then(names=>{if(seq===sequence.current)setPayerNames(names)})
     }catch(e){if(seq===sequence.current)setMessage(e instanceof Error?e.message:String(e))}
     finally{if(seq===sequence.current)setLoading(false)}
   },[from,to])
@@ -79,7 +78,7 @@ export function IncomeDetailsPage(){
       const month=o?businessMonthKey(o.created_at):''
       if(origin==='old'&&(!month||month>=from.slice(0,7)))return false
       if(origin==='period'&&month!==from.slice(0,7))return false
-      return `${o?.order_no||''} ${o?.customer_name||''} ${p.method||''} ${payerNames[p.created_by||'']||''}`.toLowerCase().includes(key)||amountMatches(query,p.amount,o?.total)
+      return `${o?.order_no||''} ${o?.customer_name||''} ${p.method||''} ${payerNames[p.id]||''}`.toLowerCase().includes(key)||amountMatches(query,p.amount,o?.total)
     })
   },[payments,query,orderMap,origin,from,payerNames])
 
@@ -151,7 +150,7 @@ export function IncomeDetailsPage(){
             {filtered.map(p=>{
               const o=orderMap.get(p.order_id)
               return <tr key={p.id}>
-                <td>{businessDateTimeLabel(p.created_at)}{payerNames[p.created_by||'']&&<><br/><small>oleh {payerNames[p.created_by||'']}</small></>}</td>
+                <td>{businessDateTimeLabel(p.created_at)}{payerText(payerNames,p.id)&&<><br/><small>{payerText(payerNames,p.id)}</small></>}</td>
                 <td><b>{o?.order_no||'-'}</b><br/><small>{o?businessDateTimeLabel(o.created_at):'-'}</small></td>
                 <td>{o?.customer_name||'-'}</td>
                 <td><span className="badge">{(p.method||'lainnya').toUpperCase()}</span></td>

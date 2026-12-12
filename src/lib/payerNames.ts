@@ -1,14 +1,22 @@
 import { supabase } from './supabase'
 
-// Nama penginput pembayaran (v100_payments.created_by -> profiles.full_name).
-// Kalau akun tidak boleh membaca profil tersebut, nama dikosongkan dan tampilan tetap berjalan.
-export async function loadPayerNames(ids: Array<string | null | undefined>): Promise<Record<string, string>> {
-  const unique = Array.from(new Set(ids.filter((id): id is string => Boolean(id))))
+// Nama penginput pembayaran, dari tabel v113182_payment_inputters (diisi otomatis saat pembayaran dicatat).
+// Hasil: id pembayaran -> nama. Nama kosong berarti penginput tercatat tetapi namanya tidak diketahui.
+// Kalau tabel belum ada atau tidak bisa dibaca, hasilnya kosong dan halaman tetap berjalan.
+export async function loadPayerNames(paymentIds: string[]): Promise<Record<string, string>> {
+  const ids = Array.from(new Set(paymentIds.filter(Boolean)))
+  const chunks: string[][] = []
+  for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100))
+  const results = await Promise.all(chunks.map(async chunk => {
+    const { data, error } = await supabase.from('v113182_payment_inputters').select('payment_id,actor_name').in('payment_id', chunk)
+    return error ? [] : ((data as Array<{ payment_id: string; actor_name: string | null }>) || [])
+  }))
   const names: Record<string, string> = {}
-  for (let i = 0; i < unique.length; i += 100) {
-    const { data, error } = await supabase.from('profiles').select('id,full_name').in('id', unique.slice(i, i + 100))
-    if (error) return names
-    ;((data as Array<{ id: string; full_name: string | null }>) || []).forEach(row => { names[row.id] = row.full_name || '' })
-  }
+  results.flat().forEach(row => { names[row.payment_id] = row.actor_name || '' })
   return names
+}
+
+export function payerText(names: Record<string, string>, paymentId: string): string {
+  const name = names[paymentId]
+  return name === undefined ? '' : `oleh ${name || '(tidak diketahui)'}`
 }
