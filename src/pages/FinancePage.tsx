@@ -16,6 +16,7 @@ import { useAuth } from '../lib/auth'
 import { formatRupiah } from '../lib/format'
 import { downloadXls, printPdf } from '../lib/exportData'
 import { supabase } from '../lib/supabase'
+import { readDashboardPages } from '../lib/dashboardPages'
 import { loadPayrollExpenseRows, type PayrollExpenseRow } from '../lib/payrollExpense'
 import { businessDateKey, businessMonthStartKey } from '../lib/businessTime'
 import { ownerDeleteDirect, removeDeleteFiles, requestDelete } from '../lib/deleteApproval'
@@ -164,9 +165,10 @@ export function FinancePage(){
     const [c,e,p,o,i,s,rs]=await Promise.all([
       supabase.from('v106_expense_categories').select('*').eq('is_active',true).order('group_name').order('name'),
       supabase.from('v106_expenses_view').select('*').gte('expense_date',from).lte('expense_date',to).order('expense_date',{ascending:false}),
-      supabase.from('v100_payments').select('id,order_id,amount,created_at').gte('created_at',`${from}T00:00:00`).lte('created_at',`${to}T23:59:59.999`),
-      supabase.from('v100_orders_view').select('id,subtotal,total,paid_amount,status,created_at'),
-      supabase.from('v100_order_items').select('order_id,service_id,subtotal'),
+      // Dibaca per halaman: tabel ini bisa melewati 1.000 baris (batas Supabase per permintaan).
+      readDashboardPages(()=>supabase.from('v100_payments').select('id,order_id,amount,created_at').gte('created_at',`${from}T00:00:00`).lte('created_at',`${to}T23:59:59.999`).order('id',{ascending:true})),
+      readDashboardPages(()=>supabase.from('v100_orders_view').select('id,subtotal,total,paid_amount,status,created_at').order('id',{ascending:true})),
+      readDashboardPages(()=>supabase.from('v100_order_items').select('order_id,service_id,subtotal').order('id',{ascending:true})),
       supabase.from('v100_services').select('id,category'),
       isOwner
         ? supabase.from('v110_revenue_share_settings').select('id,category,share_percent').order('category')

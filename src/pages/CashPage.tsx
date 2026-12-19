@@ -5,6 +5,7 @@ import { PageHeader } from '../components/PageHeader'
 import { formatIDR } from '../lib/format'
 import { downloadXls } from '../lib/exportData'
 import { supabase } from '../lib/supabase'
+import { readDashboardPages } from '../lib/dashboardPages'
 import { addBusinessDays, businessDateKey, businessDateTimeLabel } from '../lib/businessTime'
 
 type CashKind = 'income' | 'expense'
@@ -45,7 +46,7 @@ export function CashPage(){
 
   const load=useCallback(async()=>{
     setLoading(true)
-    const {data,error}=await supabase.from('v100_cash_transactions').select('*').order('created_at',{ascending:false})
+    const {data,error}=await readDashboardPages(()=>supabase.from('v100_cash_transactions').select('*').order('created_at',{ascending:false}).order('id',{ascending:true}))
     if(error)setMessage(error.message)
     else setCashRows((data as CashRow[])||[])
     // Pengeluaran dari Keuangan ditampilkan juga (hanya baca, tidak digandakan ke tabel kas).

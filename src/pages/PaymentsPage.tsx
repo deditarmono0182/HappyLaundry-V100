@@ -8,6 +8,7 @@ import { PageHeader } from '../components/PageHeader'
 import { formatIDR } from '../lib/format'
 import { paymentLabels } from '../lib/order'
 import { supabase } from '../lib/supabase'
+import { readDashboardPages } from '../lib/dashboardPages'
 import type { OrderRow } from '../types/order'
 
 type Method='cash'|'qris'|'transfer'|'other'
@@ -43,7 +44,7 @@ export function PaymentsPage(){
 
   const load=useCallback(async()=>{
     const [ordersResult,proofResult]=await Promise.all([
-      supabase.from('v100_orders_view').select('*').order('created_at',{ascending:false}),
+      readDashboardPages(()=>supabase.from('v100_orders_view').select('*').order('created_at',{ascending:false}).order('id',{ascending:true})),
       supabase.from('v1129_payment_proofs').select('id,order_id,order_no,method,bank_account_id,amount,photo_path,status,submitted_at').eq('status','pending').order('submitted_at',{ascending:true})
     ])
     const error=ordersResult.error||proofResult.error

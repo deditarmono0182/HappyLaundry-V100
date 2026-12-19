@@ -20,6 +20,7 @@ import { StatCard } from '../components/StatCard'
 import { downloadXls, printPdf } from '../lib/exportData'
 import { formatRupiah } from '../lib/format'
 import { supabase } from '../lib/supabase'
+import { readDashboardPages } from '../lib/dashboardPages'
 import { BUSINESS_TIME_ZONE, businessDateKey, businessMonthKey } from '../lib/businessTime'
 
 type AttendanceStatus='present'|'permission'|'sick'|'absent'
@@ -246,7 +247,8 @@ export function PayrollPage(){
       loadCommissionLedger(range.start,range.end),
       supabase.from('v100_payments').select('order_id,amount,created_at').gte('created_at',`${range.start}T00:00:00`).lte('created_at',`${range.end}T23:59:59.999`),
       supabase.from('v100_orders_view').select('id,subtotal,total,status,created_at').gte('created_at',`${range.start}T00:00:00`).lte('created_at',`${range.end}T23:59:59.999`),
-      supabase.from('v100_order_items').select('order_id,service_id,subtotal'),
+      // Dibaca per halaman: item nota sudah lebih dari 1.000 baris.
+      readDashboardPages(()=>supabase.from('v100_order_items').select('order_id,service_id,subtotal').order('id',{ascending:true})),
       supabase.from('v100_services').select('id,category'),
       managerTask
     ])

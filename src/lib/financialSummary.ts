@@ -1,6 +1,7 @@
 import {loadCommissionLedger} from './commissionLedger'
 import {managerSharesForRange} from './managerShare'
 import { supabase } from './supabase'
+import { readDashboardPages } from './dashboardPages'
 import { businessDateTimeIso } from './businessTime'
 
 type ExpenseRow={
@@ -105,7 +106,7 @@ async function fetchFinancialSummaryLegacy(from:string,to:string):Promise<Financ
     supabase.from('v111_employee_revenue_shares')
       .select('employee_id,category,share_percent'),
     loadCommissionLedger(from,to),
-    supabase.from('v100_order_items').select('order_id,service_id,subtotal'),
+    readDashboardPages(()=>supabase.from('v100_order_items').select('order_id,service_id,subtotal').order('id',{ascending:true})),
     supabase.from('v100_services').select('id,category'),
     supabase.from('v113095_reserve_settings')
       .select('reserve_type,method,monthly_amount,revenue_percent,is_active'),

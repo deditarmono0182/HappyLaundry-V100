@@ -2,6 +2,7 @@ import {businessMonthKey} from './businessTime'
 import {loadCommissionLedger} from './commissionLedger'
 import {managerSharesForRange} from './managerShare'
 import { supabase } from './supabase'
+import { readDashboardPages } from './dashboardPages'
 
 export interface PayrollExpenseRow{
   id:string
@@ -80,7 +81,7 @@ export async function loadPayrollExpenseRows(from:string,to:string):Promise<Payr
     supabase.from('v111_payroll_adjustments').select('employee_id,payroll_month,bonus').gte('payroll_month',firstMonth).lte('payroll_month',monthStartKey(last)),
     supabase.from('v100_payments').select('order_id,amount,created_at').gte('created_at',`${firstMonth}T00:00:00`).lte('created_at',`${lastDate}T23:59:59.999`),
     supabase.from('v100_orders_view').select('id,subtotal,total,status,created_at').gte('created_at',`${firstMonth}T00:00:00`).lte('created_at',`${lastDate}T23:59:59.999`),
-    supabase.from('v100_order_items').select('order_id,service_id,subtotal'),
+    readDashboardPages(()=>supabase.from('v100_order_items').select('order_id,service_id,subtotal').order('id',{ascending:true})),
     supabase.from('v100_services').select('id,category'),
     loadCommissionLedger(firstMonth,lastDate),
     managerSharesForRange(firstMonth,lastDate)
