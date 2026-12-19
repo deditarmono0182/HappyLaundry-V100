@@ -85,7 +85,8 @@ export function DashboardPage() {
       readDashboardPages(()=>supabase.from('v100_order_items').select('order_id,service_id,service_name,unit,quantity,subtotal').order('id',{ascending:true})),
       supabase.from('v100_services').select('id,category'),
       loadCommissionLedger(),
-      supabase.from('v113_order_commissions').select('order_id,worker_id,courier_id')
+      // Dibaca per halaman: tabel ini sudah lebih dari 1.000 baris (batas Supabase per permintaan).
+      readDashboardPages(()=>supabase.from('v113_order_commissions').select('order_id,worker_id,courier_id').order('order_id',{ascending:true}))
     ])
     if(o.error||c.error||pay.error||i.error||s.error||commissionRes.error||assignmentRes.error)setMessage((o.error||c.error||pay.error||i.error||s.error||commissionRes.error||assignmentRes.error)?.message||'Gagal memuat data')
     else {
