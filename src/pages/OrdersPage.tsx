@@ -40,6 +40,7 @@ import { ownerDeleteDirect, removeDeleteFiles, requestDelete } from '../lib/dele
 import type { Customer, Service } from '../types/master'
 import type { OrderItemDraft, OrderRow, OrderStatus } from '../types/order'
 import { businessDateKey } from '../lib/businessTime'
+import { compressImage } from '../lib/imageCompress'
 
 const emptyOrder = {
   customer_id: '',
@@ -340,16 +341,19 @@ export function OrdersPage() {
     setMessage('')
   }
 
-  const chooseDeliveryFile=(file:File|null)=>{
-    if(!file)return
-    if(!['image/jpeg','image/png','image/webp'].includes(file.type)){
+  const chooseDeliveryFile=async(picked:File|null)=>{
+    if(!picked)return
+    if(!['image/jpeg','image/png','image/webp'].includes(picked.type)){
       setMessage('Foto bukti harus JPG, PNG, atau WEBP.')
       return
     }
+    // Foto kamera HP sering lebih dari 5 MB: dikecilkan otomatis sebelum dicek ukurannya.
+    const file=await compressImage(picked)
     if(file.size>5*1024*1024){
       setMessage('Ukuran foto maksimal 5 MB.')
       return
     }
+    setMessage('')
     setDeliveryFile(file)
     const url=URL.createObjectURL(file)
     setDeliveryPreview(current=>{
@@ -1527,7 +1531,7 @@ export function OrdersPage() {
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
                 capture="environment"
-                onChange={e=>chooseDeliveryFile(e.target.files?.[0]||null)}
+                onChange={e=>void chooseDeliveryFile(e.target.files?.[0]||null)}
               />
             </label>
 
