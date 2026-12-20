@@ -14,7 +14,7 @@ type Notice={key:string;kind:'addition'|'correction'|'cancel'|'deletion'|'method
 const labels={pending:'Menunggu persetujuan Owner',approved:'Disetujui',rejected:'Ditolak',stale:'Perlu diajukan ulang'}
 const titles={addition:'Tambahan Kasbon',correction:'Koreksi Kasbon',cancel:'Batal Kasbon',deletion:'Permintaan Penghapusan',method:'Ubah Metode Bayar',courier:'Bukti Kurir',online:'Bayar Online'}
 const identity=(n:Notice)=>n.key+':'+n.status
-const groupOf=(n:Notice)=>n.kind==='deletion'?'hapus':n.kind==='method'?'metode':n.kind==='courier'?'kurir':n.kind==='online'?'online':'kasbon'
+const groupOf=(n:Notice):string=>n.kind==='deletion'?'hapus':n.kind==='method'?'metode':n.kind==='courier'?'kurir':n.kind==='online'?'online':'kasbon'
 const groupLabels:Record<string,string>={kasbon:'Kasbon',hapus:'Permintaan hapus',metode:'Ubah metode bayar',kurir:'Bukti kurir',online:'Bayar online'}
 const detailOf=(n:Notice)=>n.kind==='courier'?(n.amount>0?`Menunggu dicek Owner • Sisa tagihan ${formatRupiah(n.amount)}`:'Menunggu dicek Owner • Nota sudah lunas'):n.kind==='online'?`Menunggu dicek Owner • ${formatRupiah(n.amount)}`:`${labels[n.status]}${n.kind!=='deletion'?` • ${formatRupiah(Number(n.amount))}`:''}`
 function readSeen(key:string):string[]{try{const value=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(value)?value.filter(x=>typeof x==='string'):[]}catch{return []}}
@@ -28,7 +28,7 @@ export function CashAdvanceNotifications(){
  const current=state.scope===scope?state:{scope,rows:[],error:''}
  const readKeys=read.scope===scope?read.keys:readSeen(storageKey)
  const unread=current.rows.filter(n=>!readKeys.includes(identity(n))).length
- const groups=Array.from(new Set(current.rows.map(groupOf))),activeFilter=groups.includes(filter)?filter:'all',shownRows=activeFilter==='all'?current.rows:current.rows.filter(n=>groupOf(n)===activeFilter)
+ const groups:string[]=Array.from(new Set<string>(current.rows.map(groupOf))),activeFilter=groups.includes(filter)?filter:'all',shownRows=activeFilter==='all'?current.rows:current.rows.filter(n=>groupOf(n)===activeFilter)
  const markRead=(keys:string[])=>{const next=Array.from(new Set([...readKeys,...keys])).slice(-3000);setRead({scope,keys:next});try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}}
  const load=useCallback(async()=>{
   const seq=++sequence.current
