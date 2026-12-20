@@ -1,13 +1,14 @@
-import { FormEvent, useCallback, useEffect, useMemo, useState } from 'react'
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { amountMatches } from '../lib/amountSearch'
-import { CheckCircle2, CircleDollarSign, CreditCard, Eye, Image, PackageCheck, Search, WalletCards, XCircle } from 'lucide-react'
-import { useSearchParams } from 'react-router-dom'
+import { CheckCircle2, CircleDollarSign, CreditCard, Eye, Image, PackageCheck, Search, Truck, WalletCards, XCircle } from 'lucide-react'
+import { useLocation, useSearchParams } from 'react-router-dom'
 import { Modal } from '../components/Modal'
 import { PaymentMethodChange } from '../components/PaymentMethodChange'
 import { PageHeader } from '../components/PageHeader'
 import { formatIDR } from '../lib/format'
 import { paymentLabels } from '../lib/order'
 import { supabase } from '../lib/supabase'
+import { useAuth } from '../lib/auth'
 import { readDashboardPages } from '../lib/dashboardPages'
 import type { OrderRow } from '../types/order'
 
@@ -26,9 +27,22 @@ type OnlineProof={
   submitted_at:string
 }
 
+type CourierProof={id:string;order_id:string;order_no:string;photo_url:string|null;photo_path:string|null;note:string|null;confirmed_by_name:string|null;delivered_at:string|null;created_at:string}
+type CourierOrder={id:string;customer_name:string|null;customer_phone:string|null;total:number;paid_amount:number}
 
 export function PaymentsPage(){
   const [searchParams]=useSearchParams()
+  const {profile}=useAuth()
+  const isOwner=profile?.role==='owner'
+  const {hash}=useLocation()
+  const [courierProofs,setCourierProofs]=useState<CourierProof[]>([])
+  const [courierOrders,setCourierOrders]=useState<Record<string,CourierOrder>>({})
+  const [courierBusyId,setCourierBusyId]=useState<string|null>(null)
+  const [courierPayId,setCourierPayId]=useState<string|null>(null)
+  const [courierAmount,setCourierAmount]=useState(0)
+  const [courierMethod,setCourierMethod]=useState<Method>('cash')
+  const [courierMessage,setCourierMessage]=useState('')
+  const scrolledHash=useRef('')
   const [rows,setRows]=useState<OrderRow[]>([])
   const [query,setQuery]=useState('')
   const [selected,setSelected]=useState<OrderRow|null>(null)
@@ -63,6 +77,68 @@ export function PaymentsPage(){
     }
   },[])
   useEffect(()=>{void load()},[load])
+
+  // Bukti kurir yang belum diperiksa Owner (hanya Owner). Jika SQL 103 belum dijalankan, daftar kosong tanpa pesan galat.
+  const loadCourier=useCallback(async()=>{
+    if(!isOwner){setCourierProofs([]);setCourierOrders({});return}
+    const {data,error}=await supabase.from('v112_delivery_proofs').select('id,order_id,order_no,photo_url,photo_path,note,confirmed_by_name,delivered_at,created_at').is('owner_checked_at',null).order('delivered_at',{ascending:true})
+    if(error){if(error.code!=='42703')setCourierMessage('Bukti kurir: '+error.message);setCourierProofs([]);return}
+    const list=(data as CourierProof[])||[]
+    setCourierProofs(list)
+    const ids=list.map(p=>p.order_id).filter(Boolean)
+    if(ids.length===0){setCourierOrders({});return}
+    const {data:orderRows}=await supabase.from('v100_orders_view').select('id,customer_name,customer_phone,total,paid_amount').in('id',ids)
+    const map:Record<string,CourierOrder>={}
+    ;((orderRows as CourierOrder[])||[]).forEach(o=>{map[o.id]=o})
+    setCourierOrders(map)
+  },[isOwner])
+  useEffect(()=>{void loadCourier()},[loadCourier])
+
+  // Dibuka dari lonceng / Dashboard (#cek-bukti-kurir, #konfirmasi-online): gulir ke bagian yang dituju satu kali.
+  useEffect(()=>{
+    if(!hash||scrolledHash.current===hash)return
+    const timer=window.setTimeout(()=>{
+      const target=document.getElementById(hash.slice(1))
+      if(target){target.scrollIntoView({behavior:'smooth',block:'start'});scrolledHash.current=hash}
+    },350)
+    return()=>window.clearTimeout(timer)
+  },[hash,courierProofs.length,proofs.length])
+
+  const courierRemaining=(proof:CourierProof)=>{const o=courierOrders[proof.order_id];return o?Math.max(0,Number(o.total)-Number(o.paid_amount)):0}
+  const viewCourierPhoto=(proof:CourierProof)=>{
+    const url=proof.photo_url||(proof.photo_path?supabase.storage.from('delivery-proofs').getPublicUrl(proof.photo_path).data.publicUrl:'')
+    if(!url){setCourierMessage('Foto tidak ditemukan.');return}
+    window.open(url,'_blank','noopener,noreferrer')
+  }
+  const markCourierChecked=async(proof:CourierProof,result:'delivery_only'|'payment_recorded')=>{
+    const {error}=await supabase.rpc('v113190_check_delivery_proof',{p_proof_id:proof.id,p_result:result})
+    return error
+  }
+  const courierDeliveryOnly=async(proof:CourierProof)=>{
+    setCourierBusyId(proof.id);setCourierMessage('');setSuccess('')
+    const error=await markCourierChecked(proof,'delivery_only')
+    if(error)setCourierMessage(error.message)
+    else{setSuccess(`Bukti kurir ${proof.order_no} ditandai hanya bukti pengiriman.`);await loadCourier()}
+    setCourierBusyId(null)
+  }
+  const openCourierPay=(proof:CourierProof)=>{setCourierPayId(proof.id);setCourierAmount(courierRemaining(proof));setCourierMethod('cash');setCourierMessage('');setSuccess('')}
+  const saveCourierPay=async(proof:CourierProof)=>{
+    setCourierBusyId(proof.id);setCourierMessage('');setSuccess('')
+    // Ambil sisa tagihan terbaru supaya tidak melebihi tagihan jika nota baru saja dibayar dari tempat lain.
+    const fresh=await supabase.from('v100_orders_view').select('total,paid_amount').eq('id',proof.order_id).maybeSingle()
+    if(fresh.error||!fresh.data){setCourierMessage(fresh.error?.message||'Nota tidak ditemukan.');setCourierBusyId(null);return}
+    const remaining=Math.max(0,Number(fresh.data.total)-Number(fresh.data.paid_amount))
+    const pay=Number(courierAmount)
+    if(!(pay>0)||pay>remaining){setCourierMessage(remaining<=0?'Nota ini sudah lunas.':`Nominal harus antara Rp 1 dan sisa tagihan ${formatIDR(remaining)}.`);setCourierBusyId(null);return}
+    const payment=await supabase.rpc('v100_add_payment',{p_order_id:proof.order_id,p_amount:pay,p_method:courierMethod,p_notes:`Dari bukti kurir ${proof.order_no}`})
+    if(payment.error){setCourierMessage(payment.error.message);setCourierBusyId(null);return}
+    const error=await markCourierChecked(proof,'payment_recorded')
+    if(error)setCourierMessage(`Pembayaran sudah tercatat, tetapi penanda gagal: ${error.message}. Tekan "Hanya bukti kirim" untuk menutup kartu ini. Jangan catat pembayaran lagi.`)
+    else setSuccess(`Pembayaran ${proof.order_no} sebesar ${formatIDR(pay)} dicatat dari bukti kurir.`)
+    setCourierPayId(null)
+    await Promise.all([load(),loadCourier()])
+    setCourierBusyId(null)
+  }
   useEffect(()=>{
     const orderParam=searchParams.get('order')?.trim()
     if(!orderParam||rows.length===0)return
@@ -189,7 +265,44 @@ export function PaymentsPage(){
       <article className="stat-card"><div className="stat-icon"><CreditCard size={22}/></div><div><span>Metode Pembayaran</span><strong>4</strong><small>Tunai, QRIS, transfer, lainnya</small></div></article>
     </section>
     {success&&<div className="success-box payment-success-banner"><CheckCircle2 size={18}/>{success}</div>}
-    <section className="panel online-proof-panel">
+    {isOwner&&<section className="panel online-proof-panel" id="cek-bukti-kurir">
+      <div className="online-proof-title">
+        <div><b>Cek Bukti Kurir</b><small>Foto dari Konfirmasi Kurir. Periksa apakah itu juga bukti pembayaran.</small></div>
+        <span>{courierProofs.length} perlu dicek</span>
+      </div>
+      {courierMessage&&<div className="error-box inline-message">{courierMessage}</div>}
+      {courierProofs.length===0
+        ? <div className="mini-empty">Semua bukti kurir sudah dicek.</div>
+        : <div className="online-proof-list">{courierProofs.map(proof=>{
+            const info=courierOrders[proof.order_id]
+            const remaining=courierRemaining(proof)
+            const busyNow=courierBusyId===proof.id
+            return <article className="online-proof-card" key={proof.id}>
+              <div className="online-proof-main">
+                <Truck size={20}/>
+                <span><b>{proof.order_no}</b>{info?.customer_name&&<em className="online-proof-customer">{info.customer_name}{info.customer_phone?` • ${info.customer_phone}`:''}</em>}<small>Kurir {proof.confirmed_by_name||'-'} • {new Date(proof.delivered_at||proof.created_at).toLocaleString('id-ID')}</small></span>
+                <strong>{info?(remaining>0?`Sisa ${formatIDR(remaining)}`:'Lunas'):'—'}</strong>
+              </div>
+              {proof.note&&<small>Catatan kurir: {proof.note}</small>}
+              {courierPayId===proof.id
+                ? <div className="modal-form">
+                    <label>Nominal Pembayaran<input type="number" min="1" max={remaining} value={courierAmount||''} placeholder="0" onChange={e=>setCourierAmount(Number(e.target.value))}/></label>
+                    <label>Metode<select value={courierMethod} onChange={e=>setCourierMethod(e.target.value as Method)}>{Object.entries(methodLabels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>
+                    <small>Nominal boleh diubah sesuai yang tertera di foto. Tidak boleh melebihi sisa tagihan.</small>
+                    <div className="form-actions">
+                      <button type="button" className="secondary-button" disabled={busyNow} onClick={()=>setCourierPayId(null)}>Batal</button>
+                      <button type="button" className="primary-button" disabled={busyNow} onClick={()=>void saveCourierPay(proof)}>{busyNow?'Memproses...':'Simpan Pembayaran'}</button>
+                    </div>
+                  </div>
+                : <div className="online-proof-actions">
+                    <button type="button" className="secondary-button" onClick={()=>viewCourierPhoto(proof)}><Eye size={15}/>Lihat Foto</button>
+                    <button type="button" className="primary-button proof-confirm-button" disabled={busyNow||!info||remaining<=0} title={remaining<=0?'Nota ini sudah lunas':'Foto ini bukti pembayaran: catat pembayaran'} onClick={()=>openCourierPay(proof)}><CheckCircle2 size={15}/>Ini bukti pembayaran, catat</button>
+                    <button type="button" className="secondary-button" disabled={busyNow} onClick={()=>void courierDeliveryOnly(proof)}>Hanya bukti kirim, tandai dicek</button>
+                  </div>}
+            </article>
+          })}</div>}
+    </section>}
+    <section className="panel online-proof-panel" id="konfirmasi-online">
       <div className="online-proof-title">
         <div><b>Konfirmasi Pembayaran Online</b><small>Bukti dari Tracking Pelanggan yang menunggu pengecekan.</small></div>
         <span>{proofs.length} menunggu</span>

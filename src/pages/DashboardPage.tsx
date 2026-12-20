@@ -3,7 +3,7 @@ import {readDashboardPages} from '../lib/dashboardPages'
 import {loadCommissionLedger} from '../lib/commissionLedger'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { AlertTriangle, Banknote, BellRing, CheckCircle2, Clock3, Crown, FileSpreadsheet, Landmark, MonitorCog, PackageCheck, ShieldAlert, ShoppingBag, Smartphone, TrendingUp, UserRoundX, Users, WalletCards, WashingMachine } from 'lucide-react'
+import { AlertTriangle, Banknote, BellRing, CheckCircle2, Clock3, Crown, FileSpreadsheet, Landmark, MonitorCog, PackageCheck, ShieldAlert, ShoppingBag, Smartphone, TrendingUp, UserRoundX, Users, WalletCards, WashingMachine, Truck, Image as ImageIcon } from 'lucide-react'
 import { PageHeader } from '../components/PageHeader'
 import { Modal } from '../components/Modal'
 import { StatCard } from '../components/StatCard'
@@ -69,6 +69,7 @@ export function DashboardPage() {
   const [displayOpen,setDisplayOpen]=useState(false)
   const [message,setMessage]=useState('')
   const [pendingDeletes,setPendingDeletes]=useState(()=>cached?.pendingDeletes||0)
+  const [pendingProofs,setPendingProofs]=useState({courier:0,online:0})
   const [revenuePeriod,setRevenuePeriod]=useState<DashboardPeriod>('7d')
   const [selectedMonth,setSelectedMonth]=useState(()=>businessMonthKey())
   const [selectedCategory,setSelectedCategory]=useState<string|null>(null)
@@ -112,11 +113,18 @@ export function DashboardPage() {
         ])
         if(historyRes.error)setMessage(historyRes.error.message)
         setPendingDeletes(count||0)
+        // Bukti kurir belum diperiksa + bukti pembayaran online menunggu. Galat (mis. SQL 103 belum dijalankan) dianggap 0.
+        const [courierProofRes,onlineProofRes]=await Promise.all([
+          supabase.from('v112_delivery_proofs').select('id',{count:'exact',head:true}).is('owner_checked_at',null),
+          supabase.from('v1129_payment_proofs').select('id',{count:'exact',head:true}).eq('status','pending')
+        ])
+        setPendingProofs({courier:courierProofRes.error?0:(courierProofRes.count||0),online:onlineProofRes.error?0:(onlineProofRes.count||0)})
         setProgressEvents((historyRes.data as DashboardProgressEvent[])||[])
         cachedHistory=(historyRes.data as DashboardProgressEvent[])||[]
         cachedPending=count||0
       }else{
         setPendingDeletes(0)
+        setPendingProofs({courier:0,online:0})
         setProgressEvents([])
       }
       dashboardCache={owner:isOwner,orders:(o.data as OrderRow[])||[],cash:c.data||[],payments:(pay.data as {amount:number;method:'cash'|'qris'|'transfer'|'other';created_at:string}[])||[],orderItems:(i.data as DashboardOrderItem[])||[],services:(s.data as DashboardService[])||[],commissions:(commissionRes.data as DashboardCommission[])||[],assignments:(assignmentRes.data as DashboardAssignment[])||[],progressEvents:cachedHistory,pendingDeletes:cachedPending}
@@ -184,9 +192,9 @@ export function DashboardPage() {
     return{
       overdueRows,unpaidRows,readyLongRows,missingWorkerRows,missingCourierRows,noDueRows,
       uniqueCount:uniqueOrders.size,
-      issueCount:overdueRows.length+unpaidRows.length+readyLongRows.length+missingWorkerRows.length+missingCourierRows.length+noDueRows.length+(pendingDeletes||0)
+      issueCount:overdueRows.length+unpaidRows.length+readyLongRows.length+missingWorkerRows.length+missingCourierRows.length+noDueRows.length+(pendingDeletes||0)+pendingProofs.courier+pendingProofs.online
     }
-  },[orders,assignmentMap,businessClock,pendingDeletes])
+  },[orders,assignmentMap,businessClock,pendingDeletes,pendingProofs])
   const periodRange=useMemo(()=>dashboardRange(revenuePeriod,selectedMonth,new Date(businessClock)),[revenuePeriod,selectedMonth,businessClock])
   const selectedPeriodStart=periodRange.start
   const selectedPeriodEnd=periodRange.end
@@ -485,7 +493,7 @@ export function DashboardPage() {
       <span className="dashboard-attention-copy">
         <b>Perlu Perhatian</b>
         <small>{attention.issueCount>0
-          ?`${attention.uniqueCount} order memiliki hal yang perlu diperiksa`
+          ?(attention.uniqueCount>0?`${attention.uniqueCount} order memiliki hal yang perlu diperiksa`:'Ada permintaan atau bukti yang menunggu Owner')
           :'Tidak ada masalah operasional yang terdeteksi saat ini'}</small>
       </span>
       <span className="dashboard-attention-summary">
@@ -494,7 +502,7 @@ export function DashboardPage() {
         <span className="att-assign"><UserRoundX size={13}/> Penugasan <b>{attention.missingWorkerRows.length+attention.missingCourierRows.length}</b></span>
         <span className="att-ready"><Clock3 size={13}/> Siap lama <b>{attention.readyLongRows.length}</b></span>
       </span>
-      <span className="dashboard-attention-total" title="Total peringatan: piutang, terlambat, siap lama, penugasan, tanpa tenggat, dan persetujuan hapus">{attention.issueCount>99?'99+':attention.issueCount}</span>
+      <span className="dashboard-attention-total" title="Total peringatan: piutang, terlambat, siap lama, penugasan, tanpa tenggat, persetujuan hapus, bukti kurir, dan bayar online">{attention.issueCount>99?'99+':attention.issueCount}</span>
     </button>}
 
     {displayOpen&&<section className="panel dashboard-display-customizer">
@@ -769,6 +777,16 @@ export function DashboardPage() {
           <span className="attention-issue-icon"><ShieldAlert size={18}/></span>
           <span><b>Permintaan Hapus Menunggu</b><small>Perlu persetujuan Owner.</small></span>
           <strong>{pendingDeletes}</strong>
+        </button>}
+        {pendingProofs.courier>0&&<button type="button" className="has-count" onClick={()=>navigate('/payments#cek-bukti-kurir')}>
+          <span className="attention-issue-icon"><Truck size={18}/></span>
+          <span><b>Bukti Kurir Perlu Dicek</b><small>Cek apakah foto kurir juga bukti pembayaran.</small></span>
+          <strong>{pendingProofs.courier}</strong>
+        </button>}
+        {pendingProofs.online>0&&<button type="button" className="has-count" onClick={()=>navigate('/payments#konfirmasi-online')}>
+          <span className="attention-issue-icon"><ImageIcon size={18}/></span>
+          <span><b>Bukti Pembayaran Online</b><small>Dari halaman lacak pelanggan, menunggu konfirmasi.</small></span>
+          <strong>{pendingProofs.online}</strong>
         </button>}
       </div>
       <div className="attention-modal-actions">
