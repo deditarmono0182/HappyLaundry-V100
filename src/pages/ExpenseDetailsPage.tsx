@@ -136,7 +136,9 @@ export function ExpenseDetailsPage(){
   const saveEditExpense=async()=>{
     if(!editExpense)return
     const category=categories.find(item=>item.id===editForm.category_id)
-    if(!category){setMessage('Pilih kategori pengeluaran.');return}
+    // Pengeluaran lama dengan kategori yang sudah disembunyikan: kategori lama boleh dipertahankan.
+    const keepOldCategory=!category&&Boolean(editExpense.category_id)&&editForm.category_id===editExpense.category_id
+    if(!category&&!keepOldCategory){setMessage('Pilih kategori pengeluaran.');return}
     const amount=Number(editForm.amount)
     if(!Number.isFinite(amount)||amount<=0){setMessage('Nominal harus lebih dari 0.');return}
 
@@ -146,8 +148,7 @@ export function ExpenseDetailsPage(){
         .from('v106_expenses')
         .update({
           expense_date:editForm.expense_date,
-          category_id:category.id,
-          category_name:category.name,
+          ...(category?{category_id:category.id,category_name:category.name}:{}),
           amount,
           payment_method:editForm.payment_method,
           description:editForm.description.trim()||null,
@@ -287,6 +288,7 @@ export function ExpenseDetailsPage(){
           <label>Kategori
             <select value={editForm.category_id} onChange={e=>setEditForm({...editForm,category_id:e.target.value})}>
               <option value="">Pilih kategori</option>
+              {editExpense.category_id&&!categories.some(c=>c.id===editExpense.category_id)&&<option value={editExpense.category_id}>{editExpense.group_name?`${editExpense.group_name} — `:''}{editExpense.category_name} (disembunyikan)</option>}
               {categories.map(category=><option key={category.id} value={category.id}>{category.group_name} — {category.name}</option>)}
             </select>
           </label>

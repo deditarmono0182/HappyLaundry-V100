@@ -27,6 +27,13 @@ interface ExpenseCategory{
   group_name:string
 }
 
+interface ManageCategory extends ExpenseCategory{
+  is_active:boolean
+}
+
+const errText=(e:unknown)=>e instanceof Error?e.message:String((e as {message?:string})?.message||e)
+const smallButtonStyle={padding:'4px 10px',minHeight:0,fontSize:13}
+
 interface ExpenseRow{
   id:string
   expense_date:string
@@ -158,6 +165,114 @@ export function FinancePage(){
     expense_date:today(),category_id:'',amount:'',payment_method:'cash',
     description:'',reference:''
   })
+
+  // Kelola kategori pengeluaran (khusus Owner; izin database juga hanya Owner).
+  const [catOpen,setCatOpen]=useState(false)
+  const [catAll,setCatAll]=useState<ManageCategory[]>([])
+  const [catName,setCatName]=useState('')
+  const [catGroup,setCatGroup]=useState('Operasional')
+  const [catNewGroup,setCatNewGroup]=useState('')
+  const [catBusy,setCatBusy]=useState(false)
+  const [catMessage,setCatMessage]=useState('')
+  const [catNotice,setCatNotice]=useState('')
+  const [catDelete,setCatDelete]=useState<{cat:ManageCategory;used:number}|null>(null)
+  const catGroups=useMemo(()=>Array.from(new Set(catAll.map(c=>c.group_name))).sort((a,b)=>a.localeCompare(b,'id')),[catAll])
+
+  const reloadCategories=useCallback(async()=>{
+    const {data,error}=await supabase.from('v106_expense_categories').select('id,name,group_name,is_active').order('group_name').order('name')
+    if(error){setCatMessage(error.message);return null}
+    const all=(data as ManageCategory[])||[]
+    const active=all.filter(c=>c.is_active)
+    setCatAll(all)
+    setCategories(active)
+    // Jika kategori yang sedang dipilih di form baru saja disembunyikan/dihapus, kosongkan pilihan.
+    setForm(f=>active.some(c=>c.id===f.category_id)?f:{...f,category_id:''})
+    return all
+  },[])
+
+  const openCategoryManager=async()=>{
+    setCatMessage('');setCatNotice('');setCatDelete(null);setCatName('');setCatNewGroup('');setCatOpen(true)
+    const all=await reloadCategories()
+    if(all){
+      const groups=Array.from(new Set(all.map(c=>c.group_name)))
+      setCatGroup(groups.includes('Operasional')?'Operasional':(groups[0]||'__new'))
+    }
+  }
+
+  const countCategoryUsage=async(id:string)=>{
+    const {count,error}=await supabase.from('v106_expenses').select('id',{count:'exact',head:true}).eq('category_id',id)
+    if(error)throw error
+    return count||0
+  }
+
+  const addCategory=async()=>{
+    const name=catName.trim().replace(/\s+/g,' ')
+    const group=(catGroup==='__new'?catNewGroup:catGroup).trim().replace(/\s+/g,' ')
+    setCatMessage('');setCatNotice('')
+    if(name.length<2){setCatMessage('Nama kategori minimal 2 huruf.');return}
+    if(!group){setCatMessage('Pilih kelompok atau isi nama kelompok baru.');return}
+    const same=catAll.find(c=>c.name.toLowerCase()===name.toLowerCase())
+    setCatBusy(true)
+    try{
+      if(same){
+        if(same.is_active){setCatMessage(`Kategori "${same.name}" sudah ada di kelompok ${same.group_name}.`);return}
+        const {error}=await supabase.from('v106_expense_categories').update({is_active:true}).eq('id',same.id)
+        if(error)throw error
+        await reloadCategories()
+        setForm(f=>({...f,category_id:same.id}))
+        setCatNotice(`Kategori "${same.name}" sudah pernah ada (disembunyikan), sekarang ditampilkan lagi di kelompok ${same.group_name} dan dipilih.`)
+      }else{
+        const {data,error}=await supabase.from('v106_expense_categories').insert({name,group_name:group,is_active:true}).select('id').single()
+        if(error)throw error
+        await reloadCategories()
+        setForm(f=>({...f,category_id:data.id}))
+        setCatNotice(`Kategori "${name}" ditambahkan di kelompok ${group} dan sudah dipilih.`)
+        if(catGroup==='__new')setCatGroup(group)
+      }
+      setCatName('');setCatNewGroup('')
+    }catch(e){setCatMessage(errText(e))}
+    finally{setCatBusy(false)}
+  }
+
+  const askDeleteCategory=async(cat:ManageCategory)=>{
+    setCatMessage('');setCatNotice('')
+    try{setCatDelete({cat,used:await countCategoryUsage(cat.id)})}
+    catch(e){setCatMessage(errText(e))}
+  }
+
+  const confirmDeleteCategory=async()=>{
+    if(!catDelete)return
+    const cat=catDelete.cat
+    setCatBusy(true);setCatMessage('');setCatNotice('')
+    try{
+      // Hitung ulang saat konfirmasi: kategori yang dipakai TIDAK boleh dihapus permanen
+      // (relasi pengeluaran akan dikosongkan dan laporan kehilangan kelompoknya).
+      const used=await countCategoryUsage(cat.id)
+      if(used>0){
+        const {error}=await supabase.from('v106_expense_categories').update({is_active:false}).eq('id',cat.id)
+        if(error)throw error
+        setCatNotice(`Kategori "${cat.name}" disembunyikan dari pilihan (dipakai ${used} pengeluaran). Riwayat lama tidak berubah.`)
+      }else{
+        const {error}=await supabase.from('v106_expense_categories').delete().eq('id',cat.id)
+        if(error)throw error
+        setCatNotice(`Kategori "${cat.name}" dihapus.`)
+      }
+      setCatDelete(null)
+      await reloadCategories()
+    }catch(e){setCatMessage(errText(e))}
+    finally{setCatBusy(false)}
+  }
+
+  const reactivateCategory=async(cat:ManageCategory)=>{
+    setCatBusy(true);setCatMessage('');setCatNotice('')
+    try{
+      const {error}=await supabase.from('v106_expense_categories').update({is_active:true}).eq('id',cat.id)
+      if(error)throw error
+      await reloadCategories()
+      setCatNotice(`Kategori "${cat.name}" ditampilkan lagi.`)
+    }catch(e){setCatMessage(errText(e))}
+    finally{setCatBusy(false)}
+  }
 
   const load=useCallback(async()=>{
     const sequence=++loadSequence.current
@@ -426,7 +541,9 @@ export function FinancePage(){
   const saveEditExpense=async()=>{
     if(!editExpense)return
     const category=categories.find(item=>item.id===editForm.category_id)
-    if(!category){setMessage('Pilih kategori pengeluaran.');return}
+    // Pengeluaran lama dengan kategori yang sudah disembunyikan: kategori lama boleh dipertahankan.
+    const keepOldCategory=!category&&Boolean(editExpense.category_id)&&editForm.category_id===editExpense.category_id
+    if(!category&&!keepOldCategory){setMessage('Pilih kategori pengeluaran.');return}
     const amount=Number(editForm.amount)
     if(!Number.isFinite(amount)||amount<=0){setMessage('Nominal harus lebih dari 0.');return}
 
@@ -436,8 +553,7 @@ export function FinancePage(){
         .from('v106_expenses')
         .update({
           expense_date:editForm.expense_date,
-          category_id:category.id,
-          category_name:category.name,
+          ...(category?{category_id:category.id,category_name:category.name}:{}),
           amount,
           payment_method:editForm.payment_method,
           description:editForm.description.trim()||null,
@@ -784,6 +900,7 @@ export function FinancePage(){
           <label>Kategori
             <select value={editForm.category_id} onChange={e=>setEditForm({...editForm,category_id:e.target.value})}>
               <option value="">Pilih kategori</option>
+              {editExpense.category_id&&!categories.some(c=>c.id===editExpense.category_id)&&<option value={editExpense.category_id}>{editExpense.group_name?`${editExpense.group_name} — `:''}{editExpense.category_name} (disembunyikan)</option>}
               {categories.map(category=><option key={category.id} value={category.id}>{category.group_name} — {category.name}</option>)}
             </select>
           </label>
@@ -920,6 +1037,42 @@ export function FinancePage(){
             </optgroup>)}
           </select></label>
         </div>
+        {isOwner&&<div><button type="button" className="secondary-button" style={smallButtonStyle} onClick={()=>{if(catOpen)setCatOpen(false);else void openCategoryManager()}}>{catOpen?'Tutup kelola kategori':'Kelola kategori (tambah / hapus)'}</button></div>}
+        {isOwner&&catOpen&&<div className="expense-category-manager" style={{border:'1px solid rgba(128,128,128,.35)',borderRadius:12,padding:12,display:'grid',gap:10}}>
+          <small>Kategori yang sudah dipakai pengeluaran tidak dihapus permanen, hanya disembunyikan dari pilihan, supaya laporan lama tetap utuh.</small>
+          <label>Nama Kategori Baru<input value={catName} maxLength={60} placeholder="Contoh: Seragam Karyawan" onChange={e=>setCatName(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void addCategory()}}}/></label>
+          <label>Kelompok<select value={catGroup} onChange={e=>setCatGroup(e.target.value)}>
+            {catGroups.map(g=><option key={g} value={g}>{g}</option>)}
+            <option value="__new">+ Kelompok baru...</option>
+          </select></label>
+          {catGroup==='__new'&&<label>Nama Kelompok Baru<input value={catNewGroup} maxLength={40} placeholder="Contoh: Perlengkapan" onChange={e=>setCatNewGroup(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'){e.preventDefault();void addCategory()}}}/></label>}
+          <div><button type="button" className="primary-button" disabled={catBusy} onClick={()=>void addCategory()}><Plus size={15}/>Tambah Kategori</button></div>
+          {catMessage&&<div className="error-box">{catMessage}</div>}
+          {catNotice&&<div className="success-box" role="status">{catNotice}</div>}
+          {catDelete&&<div className="delete-request-warning" role="alertdialog" aria-label="Konfirmasi hapus kategori">
+            <AlertTriangle size={20}/>
+            <div>
+              <b>{catDelete.used>0?`Sembunyikan "${catDelete.cat.name}"?`:`Hapus "${catDelete.cat.name}"?`}</b>
+              <span>{catDelete.used>0?`Kategori ini sudah dipakai ${catDelete.used} pengeluaran, jadi hanya disembunyikan dari pilihan. Riwayat dan laporan lama tidak berubah.`:'Kategori ini belum pernah dipakai, jadi akan dihapus permanen.'}</span>
+              <div className="form-actions">
+                <button type="button" className="secondary-button" disabled={catBusy} onClick={()=>setCatDelete(null)}>Batal</button>
+                <button type="button" className={catDelete.used>0?'primary-button':'danger-button'} disabled={catBusy} onClick={()=>void confirmDeleteCategory()}>{catBusy?'Memproses...':catDelete.used>0?'Sembunyikan':'Hapus Permanen'}</button>
+              </div>
+            </div>
+          </div>}
+          <b>Daftar Kategori</b>
+          <div style={{maxHeight:'34vh',overflowY:'auto',display:'grid',gap:10}}>
+            {catGroups.map(group=><div key={group}>
+              <small><b>{group}</b></small>
+              {catAll.filter(c=>c.group_name===group).map(c=><div key={c.id} style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:8,padding:'6px 0',borderTop:'1px solid rgba(128,128,128,.2)'}}>
+                <span>{c.name}{!c.is_active&&<span className="badge" style={{marginLeft:8}}>Disembunyikan</span>}</span>
+                {c.is_active
+                  ? <button type="button" className="secondary-button" style={smallButtonStyle} disabled={catBusy} onClick={()=>void askDeleteCategory(c)}><Trash2 size={13}/>Hapus</button>
+                  : <button type="button" className="secondary-button" style={smallButtonStyle} disabled={catBusy} onClick={()=>void reactivateCategory(c)}>Tampilkan lagi</button>}
+              </div>)}
+            </div>)}
+          </div>
+        </div>}
         <div className="form-grid-two">
           <label>Nominal<input type="number" min="1" step="1" value={form.amount} onChange={e=>setForm({...form,amount:e.target.value})} required/></label>
           <label>Metode Pembayaran<select value={form.payment_method} onChange={e=>setForm({...form,payment_method:e.target.value})}>
