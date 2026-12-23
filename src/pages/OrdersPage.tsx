@@ -99,6 +99,7 @@ type CommissionEmployeeName={
   id:string
   full_name:string
   login_id:string
+  is_active:boolean|null
 }
 
 type AssignmentCorrectionHistory={
@@ -216,7 +217,7 @@ export function OrdersPage() {
         fetchOrderRelated<DeliveryProof>('v112_delivery_proofs','id,order_id,order_no,photo_url,photo_path,note,delivered_at,confirmed_by_name',ids,'delivered_at'),
         fetchOrderRelated<OrderCommissionAssignment>('v113_order_commissions','order_id,worker_id,courier_id',ids,'order_id'),
         fetchOrderRelated<OrderCommissionTeamMember>('v113097_order_commission_members','order_id,commission_type,employee_id,is_primary,share_percent,total_percent',ids,'employee_id'),
-        supabase.from('v109_users').select('id,full_name,login_id'),
+        supabase.from('v109_users').select('id,full_name,login_id,is_active'),
         fetchOrderRelated<AssignmentCorrectionHistory>('v113_order_assignment_corrections','id,order_id,old_worker_id,new_worker_id,old_courier_id,new_courier_id,reason,changed_by,changed_at',ids,'changed_at'),
         fetchOrderRelated<OrderExtraCharge>('v113099_order_extra_charges','id,order_id,charge_name,amount,reason,created_at',ids,'created_at'),
         supabase.from('v113_employee_commission_settings').select('employee_id,production_percent,courier_percent'),
@@ -864,6 +865,10 @@ export function OrdersPage() {
     return map
   },[commissionTeamMembers])
   const commissionEmployeeNameMap=useMemo(()=>new Map(commissionEmployeeNames.map(item=>[item.id,item.full_name])),[commissionEmployeeNames])
+  // Pilihan penugasan: hanya karyawan aktif. Karyawan nonaktif tetap tampil hanya jika sudah terpilih pada order ini,
+  // supaya penugasan lama tidak hilang tanpa sengaja saat dikoreksi. Daftar nama lengkap tetap dipakai untuk riwayat.
+  const assignableEmployees=(selectedIds:string[])=>commissionEmployeeNames.filter(employee=>employee.is_active!==false||selectedIds.includes(employee.id))
+  const inactiveMark=(employee:CommissionEmployeeName)=>employee.is_active===false?' — nonaktif':''
   const commissionNamesForOrder=(orderId:string,kind:'production'|'courier')=>{
     const members=(commissionTeamByOrder.get(orderId)||[]).filter(item=>item.commission_type===kind)
     if(members.length)return members.map(item=>commissionEmployeeNameMap.get(item.employee_id)||'Karyawan tidak ditemukan').join(' + ')
@@ -1630,7 +1635,7 @@ export function OrdersPage() {
                 }
               }}>
                 <option value="">- Tidak ada -</option>
-                {commissionEmployeeNames.map(employee=><option key={`worker-${employee.id}`} value={employee.id}>{employee.full_name} ({employee.login_id})</option>)}
+                {assignableEmployees([correctionWorkerId,...correctionWorkerExtraIds]).map(employee=><option key={`worker-${employee.id}`} value={employee.id}>{employee.full_name} ({employee.login_id}){inactiveMark(employee)}</option>)}
               </select>
               {correctionWorkerId&&<button type="button" className="commission-team-toggle" onClick={()=>setCorrectionWorkerTeamOpen(value=>!value)}>
                 <Plus size={14}/>
@@ -1643,13 +1648,13 @@ export function OrdersPage() {
               {correctionWorkerId&&correctionWorkerTeamOpen&&<div className="commission-team-picker">
                 <b>Anggota Pengerjaan Tambahan</b>
                 <span>Komisi produksi akan dibagi rata kepada semua anggota team.</span>
-                {commissionEmployeeNames.filter(employee=>employee.id!==correctionWorkerId).map(employee=><label key={`correction-worker-team-${employee.id}`}>
+                {assignableEmployees([correctionWorkerId,...correctionWorkerExtraIds]).filter(employee=>employee.id!==correctionWorkerId).map(employee=><label key={`correction-worker-team-${employee.id}`}>
                   <input
                     type="checkbox"
                     checked={correctionWorkerExtraIds.includes(employee.id)}
                     onChange={e=>toggleCorrectionTeamMember('worker',employee.id,e.target.checked)}
                   />
-                  <span>{employee.full_name}<small>{employee.login_id}</small></span>
+                  <span>{employee.full_name}{inactiveMark(employee)}<small>{employee.login_id}</small></span>
                 </label>)}
               </div>}
               {correctionWorkerId&&correctionWorkerExtraIds.length>0&&<small>
@@ -1667,7 +1672,7 @@ export function OrdersPage() {
                 }
               }}>
                 <option value="">- Tidak ada -</option>
-                {commissionEmployeeNames.map(employee=><option key={`courier-${employee.id}`} value={employee.id}>{employee.full_name} ({employee.login_id})</option>)}
+                {assignableEmployees([correctionCourierId,...correctionCourierExtraIds]).map(employee=><option key={`courier-${employee.id}`} value={employee.id}>{employee.full_name} ({employee.login_id}){inactiveMark(employee)}</option>)}
               </select>
               {correctionCourierId&&<button type="button" className="commission-team-toggle" onClick={()=>setCorrectionCourierTeamOpen(value=>!value)}>
                 <Plus size={14}/>
@@ -1680,13 +1685,13 @@ export function OrdersPage() {
               {correctionCourierId&&correctionCourierTeamOpen&&<div className="commission-team-picker">
                 <b>Kurir Tambahan</b>
                 <span>Komisi kurir akan dibagi rata kepada semua anggota team kurir.</span>
-                {commissionEmployeeNames.filter(employee=>employee.id!==correctionCourierId).map(employee=><label key={`correction-courier-team-${employee.id}`}>
+                {assignableEmployees([correctionCourierId,...correctionCourierExtraIds]).filter(employee=>employee.id!==correctionCourierId).map(employee=><label key={`correction-courier-team-${employee.id}`}>
                   <input
                     type="checkbox"
                     checked={correctionCourierExtraIds.includes(employee.id)}
                     onChange={e=>toggleCorrectionTeamMember('courier',employee.id,e.target.checked)}
                   />
-                  <span>{employee.full_name}<small>{employee.login_id}</small></span>
+                  <span>{employee.full_name}{inactiveMark(employee)}<small>{employee.login_id}</small></span>
                 </label>)}
               </div>}
               {correctionCourierId&&correctionCourierExtraIds.length>0&&<small>
