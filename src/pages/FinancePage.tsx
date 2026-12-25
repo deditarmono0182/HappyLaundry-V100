@@ -17,6 +17,7 @@ import { formatRupiah } from '../lib/format'
 import { downloadXls, printPdf } from '../lib/exportData'
 import { supabase } from '../lib/supabase'
 import { readDashboardPages } from '../lib/dashboardPages'
+import { compressImage } from '../lib/imageCompress'
 import { loadPayrollExpenseRows, type PayrollExpenseRow } from '../lib/payrollExpense'
 import { businessDateKey, businessMonthStartKey } from '../lib/businessTime'
 import { ownerDeleteDirect, removeDeleteFiles, requestDelete } from '../lib/deleteApproval'
@@ -495,12 +496,18 @@ export function FinancePage(){
     setShareBusy(false)
   }
 
-  const chooseExpenseProof=(file:File|null)=>{
-    if(!file)return
-    if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(file.type)){
+  const chooseExpenseProof=async(picked:File|null)=>{
+    if(!picked)return
+    if(!['image/jpeg','image/png','image/webp','application/pdf'].includes(picked.type)){
       setMessage('Bukti pengeluaran harus JPG, PNG, WEBP, atau PDF.')
       return
     }
+    // Foto dari kamera dikecilkan dulu; PDF tidak diubah.
+    if(picked.type!=='application/pdf'&&picked.size>30*1024*1024){
+      setMessage('Foto terlalu besar (lebih dari 30 MB).')
+      return
+    }
+    const file=picked.type==='application/pdf'?picked:await compressImage(picked)
     if(file.size>5*1024*1024){
       setMessage('Ukuran bukti pengeluaran maksimal 5 MB.')
       return
@@ -1088,7 +1095,7 @@ export function FinancePage(){
             <ImageUp size={22}/>
             <span>
               <b>{proofFile?'Ganti Bukti':'Upload / Foto Nota'}</b>
-              <small>JPG, PNG, WEBP, PDF • maksimal 5 MB</small>
+              <small>Foto otomatis dikecilkan • PDF maksimal 5 MB</small>
             </span>
             <input
               type="file"
